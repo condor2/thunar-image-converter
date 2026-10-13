@@ -3,100 +3,63 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BUILD_DIR="$ROOT_DIR/build"
 SYSTEM_BIN="/usr/local/bin/thunar-image-converter"
+MIN_RUST="1.92"
+MIN_GTK="4.10"
 
 if [[ ${EUID} -eq 0 ]]; then
-    if [[ -z "${SUDO_USER:-}" || "${SUDO_USER}" == "root" ]]; then
-        echo "Run this script as your normal desktop user, not as root." >&2
-        exit 1
-    fi
-    TARGET_USER="$SUDO_USER"
-    TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
-else
-    TARGET_USER="$(id -un)"
-    TARGET_HOME="$HOME"
+    echo "Run this script as your normal desktop user, not as root." >&2
+    echo "It asks for sudo only to copy the executable into /usr/local/bin." >&2
+    exit 1
 fi
 
-UCA_FILE="$TARGET_HOME/.config/Thunar/uca.xml"
-LEGACY_BIN="$TARGET_HOME/.local/bin/thunar-image-converter"
+UCA_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/Thunar/uca.xml"
+LEGACY_BIN="$HOME/.local/bin/thunar-image-converter"
+ARCH_PACKAGES="base-devel rust gtk4 imagemagick libjpeg-turbo libwebp libheif thunar"
 
-if [[ ${EUID} -ne 0 ]] && ! command -v sudo >/dev/null 2>&1; then
+hint_arch() {
+    if command -v pacman >/dev/null 2>&1; then
+        echo >&2
+        echo "On Arch Linux install the required build/runtime packages with:" >&2
+        echo "  sudo pacman -S --needed $ARCH_PACKAGES" >&2
+    fi
+}
+
+if ! command -v sudo >/dev/null 2>&1; then
     echo "sudo is required to install the executable into /usr/local/bin." >&2
     exit 1
 fi
 
 missing=0
-for cmd in cmake python3 c++; do
+for cmd in cargo rustc pkg-config cc; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
         echo "Missing required command: $cmd" >&2
         missing=1
     fi
 done
 
-# Check Qt itself rather than a distro package database.
-qt6_widgets_found=0
-if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists 'Qt6Widgets >= 6.5'; then
-    qt6_widgets_found=1
-elif command -v qtpaths6 >/dev/null 2>&1; then
-    qt_libdir="$(qtpaths6 --query QT_INSTALL_LIBS 2>/dev/null || true)"
-    if [[ -n "$qt_libdir" && -f "$qt_libdir/cmake/Qt6/Qt6Config.cmake" ]]; then
-        qt6_widgets_found=1
+if command -v rustc >/dev/null 2>&1; then
+    RUST_VERSION="$(rustc --version | awk '{print $2}')"
+    if [[ "$(printf '%s\n%s\n' "$MIN_RUST" "$RUST_VERSION" | sort -V | head -n1)" != "$MIN_RUST" ]]; then
+        echo "Rust $MIN_RUST or newer is required (found $RUST_VERSION)." >&2
+        echo "Update it with 'rustup update' or your distribution's rust package." >&2
+        missing=1
+    else
+        echo "Detected Rust: $RUST_VERSION"
     fi
-fi
-if [[ $qt6_widgets_found -eq 0 ]]; then
-    echo "Qt 6.5+ development files (Qt6::Widgets) were not found." >&2
-    missing=1
 fi
 
-# Qt LinguistTools is needed at build time for the embedded Romanian translation.
-# Different distributions expose the executable under different names. Arch Linux
-# installs /usr/bin/lrelease6, while Qt also ships an unversioned lrelease in its
-# own bindir. Accept all common layouts instead of assuming Debian-style names.
-LRELEASE_BIN=""
-for candidate in lrelease6 lrelease-qt6 lrelease; do
-    if command -v "$candidate" >/dev/null 2>&1; then
-        LRELEASE_BIN="$(command -v "$candidate")"
-        break
-    fi
-done
-if [[ -z "$LRELEASE_BIN" ]] && command -v qtpaths6 >/dev/null 2>&1; then
-    qt_bindir="$(qtpaths6 --query QT_INSTALL_BINS 2>/dev/null || true)"
-    if [[ -n "$qt_bindir" && -x "$qt_bindir/lrelease" ]]; then
-        LRELEASE_BIN="$qt_bindir/lrelease"
-    fi
-fi
-if [[ -z "$LRELEASE_BIN" ]]; then
-    echo "Qt LinguistTools was not found: lrelease6/lrelease-qt6/lrelease is unavailable." >&2
-    missing=1
-else
-    echo "Detected Qt lrelease: $LRELEASE_BIN"
-fi
-
-# Qt >= 6.5 commonly needs xcb-cursor when using the xcb platform plugin.
-# This is a runtime dependency, not a build dependency, so never make the build
-# fail because the installer is running over SSH/X forwarding or on another host.
-if [[ "${XDG_SESSION_TYPE:-}" == "x11" || ( -n "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ) ]]; then
-    xcb_cursor_found=0
-    if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists xcb-cursor; then
-        xcb_cursor_found=1
-    elif command -v ldconfig >/dev/null 2>&1 && ldconfig -p 2>/dev/null | grep -q 'libxcb-cursor\.so'; then
-        xcb_cursor_found=1
-    fi
-    if [[ $xcb_cursor_found -eq 0 ]]; then
-        echo "Warning: xcb-cursor runtime support was not found; Qt's xcb platform plugin may fail to load on X11." >&2
-        if command -v pacman >/dev/null 2>&1; then
-            echo "         On Arch Linux install it with: sudo pacman -S --needed xcb-util-cursor" >&2
-        fi
+if command -v pkg-config >/dev/null 2>&1; then
+    if pkg-config --exists "gtk4 >= $MIN_GTK"; then
+        echo "Detected GTK: $(pkg-config --modversion gtk4)"
+    else
+        echo "GTK $MIN_GTK+ development files (gtk4.pc) were not found." >&2
+        missing=1
     fi
 fi
 
 if [[ $missing -ne 0 ]]; then
-    if command -v pacman >/dev/null 2>&1; then
-        echo >&2
-        echo "On Arch Linux install the required build/runtime packages with:" >&2
-        echo "  sudo pacman -S --needed base-devel cmake qt6-base qt6-tools python imagemagick libjpeg-turbo libwebp libheif thunar" >&2
-    fi
+    hint_arch
     exit 1
 fi
 
@@ -116,7 +79,6 @@ if [[ -z "$MAGICK_VERSION" || "$MAGICK_VERSION" != *"ImageMagick 7"* ]]; then
     [[ -n "$MAGICK_VERSION" ]] && echo "Detected: $MAGICK_VERSION" >&2
     exit 1
 fi
-
 echo "Detected: $MAGICK_VERSION"
 
 if command -v jpegtran >/dev/null 2>&1; then
@@ -141,6 +103,7 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+
 for format in png jpg; do
     if ! magick -size 1x1 xc:white "$MAGICK_TEST_DIR/test.$format" >/dev/null 2>&1; then
         echo "ImageMagick cannot write $format files. Check its delegates/security policy (policy.xml)." >&2
@@ -148,7 +111,7 @@ for format in png jpg; do
     fi
 done
 
-# WebP and AVIF remain optional; warn if either is unavailable or policy-blocked.
+# WebP, AVIF and HEIC remain optional; warn if unavailable or policy-blocked.
 for format in webp avif heic; do
     if ! magick -size 1x1 xc:white "$MAGICK_TEST_DIR/test.$format" >/dev/null 2>&1; then
         echo "Warning: ImageMagick cannot currently write $format files (delegate or policy restriction)." >&2
@@ -163,30 +126,23 @@ if ! command -v thunar >/dev/null 2>&1; then
     echo "Warning: Thunar was not found in PATH. The application will install, but the context-menu actions require Thunar." >&2
 fi
 
-# Refuse early, before building or touching /usr/local/bin, if the user's
-# existing Thunar custom-action file cannot be safely parsed. Legacy Thunar
-# 1.8.x XML declarations are accepted and repaired during the actual write.
-echo "Checking existing Thunar Custom Actions..."
-if [[ ${EUID} -eq 0 ]]; then
-    sudo -u "$TARGET_USER" env HOME="$TARGET_HOME" \
-        python3 "$ROOT_DIR/scripts/uca-manager.py" check --file "$UCA_FILE"
-else
-    python3 "$ROOT_DIR/scripts/uca-manager.py" check --file "$UCA_FILE"
-fi
-
-JOBS=1
-if command -v nproc >/dev/null 2>&1; then
-    JOBS="$(nproc)"
-fi
-
 echo "Building Thunar Image Converter..."
-cmake -S "$ROOT_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
-cmake --build "$BUILD_DIR" -j"$JOBS"
+LOCKED=()
+[[ -f "$ROOT_DIR/Cargo.lock" ]] && LOCKED=(--locked)
+cargo build --release "${LOCKED[@]}" --manifest-path "$ROOT_DIR/Cargo.toml"
 
-if [[ ! -x "$BUILD_DIR/thunar-image-converter" ]]; then
-    echo "Build finished, but the executable was not found." >&2
+TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT_DIR/target}"
+BUILT_BIN="$TARGET_DIR/release/thunar-image-converter"
+if [[ ! -x "$BUILT_BIN" ]]; then
+    echo "Build finished, but the executable was not found at $BUILT_BIN." >&2
     exit 1
 fi
+
+# Refuse before touching /usr/local/bin if the user's existing Thunar
+# custom-action file cannot be handled safely. Legacy Thunar 1.8.x XML
+# declarations are accepted and repaired during the actual write.
+echo "Checking existing Thunar Custom Actions..."
+"$BUILT_BIN" --uca check --uca-file "$UCA_FILE"
 
 # Keep the previous system binary so a later UCA failure can be rolled back.
 if [[ -e "$SYSTEM_BIN" ]]; then
@@ -197,59 +153,22 @@ fi
 rollback_binary() {
     echo "Rolling back $SYSTEM_BIN..." >&2
     if [[ -n "$BIN_BACKUP" && -f "$BIN_BACKUP" ]]; then
-        if [[ ${EUID} -eq 0 ]]; then
-            install -Dm755 "$BIN_BACKUP" "$SYSTEM_BIN"
-        else
-            sudo install -Dm755 "$BIN_BACKUP" "$SYSTEM_BIN"
-        fi
+        sudo install -Dm755 "$BIN_BACKUP" "$SYSTEM_BIN"
     else
-        if [[ ${EUID} -eq 0 ]]; then
-            rm -f "$SYSTEM_BIN"
-        else
-            sudo rm -f "$SYSTEM_BIN"
-        fi
+        sudo rm -f "$SYSTEM_BIN"
     fi
 }
 
 echo "Installing executable to $SYSTEM_BIN..."
-if [[ ${EUID} -eq 0 ]]; then
-    install -Dm755 "$BUILD_DIR/thunar-image-converter" "$SYSTEM_BIN"
-else
-    sudo install -Dm755 "$BUILD_DIR/thunar-image-converter" "$SYSTEM_BIN"
-fi
+sudo install -Dm755 "$BUILT_BIN" "$SYSTEM_BIN"
 
 echo "Installing Thunar Custom Actions..."
-uca_ok=0
-if [[ ${EUID} -eq 0 ]]; then
-    if sudo -u "$TARGET_USER" env \
-        HOME="$TARGET_HOME" \
-        LANG="${LANG:-C.UTF-8}" \
-        LC_MESSAGES="${LC_MESSAGES:-}" \
-        python3 "$ROOT_DIR/scripts/uca-manager.py" install \
-            --file "$UCA_FILE" --binary "$SYSTEM_BIN"; then
-        uca_ok=1
-    fi
-else
-    if python3 "$ROOT_DIR/scripts/uca-manager.py" install \
-        --file "$UCA_FILE" --binary "$SYSTEM_BIN"; then
-        uca_ok=1
-    fi
-fi
-
-if [[ $uca_ok -ne 1 ]]; then
+if ! "$SYSTEM_BIN" --uca install --uca-file "$UCA_FILE" --binary "$SYSTEM_BIN"; then
     echo "Installing Thunar Custom Actions failed; the executable installation will be rolled back." >&2
     rollback_binary
-    if [[ -n "$BIN_BACKUP" ]]; then
-        rm -f "$BIN_BACKUP"
-        BIN_BACKUP=""
-    fi
     exit 1
 fi
 
-if [[ -n "$BIN_BACKUP" ]]; then
-    rm -f "$BIN_BACKUP"
-    BIN_BACKUP=""
-fi
 rm -f "$LEGACY_BIN"
 
 echo

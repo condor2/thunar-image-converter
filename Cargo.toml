@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "thunar-image-converter"
+version = "0.5.0"
+edition = "2021"
+rust-version = "1.92"
+description = "Batch image resize, rotate and conversion integration for Xfce Thunar"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/condor2/thunar-image-converter"
+readme = "README.md"
+publish = false
+
+[lib]
+name = "thunar_image_converter"
+path = "src/lib.rs"
+
+[[bin]]
+name = "thunar-image-converter"
+path = "src/main.rs"
+
+[dependencies]
+async-channel = "2.5"
+gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
+libc = "0.2"
+regex = { version = "1.11", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+roxmltree = "0.21"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

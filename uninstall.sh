@@ -6,41 +6,32 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SYSTEM_BIN="/usr/local/bin/thunar-image-converter"
 
 if [[ ${EUID} -eq 0 ]]; then
-    if [[ -z "${SUDO_USER:-}" || "${SUDO_USER}" == "root" ]]; then
-        echo "Run this script as your normal desktop user, not as root." >&2
-        exit 1
-    fi
-    TARGET_USER="$SUDO_USER"
-    TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
-else
-    TARGET_USER="$(id -un)"
-    TARGET_HOME="$HOME"
+    echo "Run this script as your normal desktop user, not as root." >&2
+    exit 1
 fi
 
-UCA_FILE="$TARGET_HOME/.config/Thunar/uca.xml"
-LEGACY_BIN="$TARGET_HOME/.local/bin/thunar-image-converter"
+UCA_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/Thunar/uca.xml"
+LEGACY_BIN="$HOME/.local/bin/thunar-image-converter"
+BUILT_BIN="${CARGO_TARGET_DIR:-$ROOT_DIR/target}/release/thunar-image-converter"
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "python3 is required to remove only this application's Thunar actions safely." >&2
+# The executable itself removes only its own Thunar actions, identified by
+# the hidden tic-... unique ID or the legacy description marker.
+MANAGER=""
+if [[ -x "$SYSTEM_BIN" ]]; then
+    MANAGER="$SYSTEM_BIN"
+elif [[ -x "$BUILT_BIN" ]]; then
+    MANAGER="$BUILT_BIN"
+else
+    echo "No thunar-image-converter executable was found to remove the Thunar actions safely." >&2
+    echo "Build it first with: cargo build --release" >&2
     exit 1
 fi
 
 echo "Removing Thunar Custom Actions..."
-if [[ ${EUID} -eq 0 ]]; then
-    sudo -u "$TARGET_USER" env HOME="$TARGET_HOME" \
-        python3 "$ROOT_DIR/scripts/uca-manager.py" remove \
-            --file "$UCA_FILE" --binary "$SYSTEM_BIN"
-else
-    python3 "$ROOT_DIR/scripts/uca-manager.py" remove \
-        --file "$UCA_FILE" --binary "$SYSTEM_BIN"
-fi
+"$MANAGER" --uca remove --uca-file "$UCA_FILE"
 
 echo "Removing $SYSTEM_BIN..."
-if [[ ${EUID} -eq 0 ]]; then
-    rm -f "$SYSTEM_BIN"
-else
-    sudo rm -f "$SYSTEM_BIN"
-fi
+sudo rm -f "$SYSTEM_BIN"
 rm -f "$LEGACY_BIN"
 
 echo
