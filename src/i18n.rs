@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Embedded English/Romanian user-interface strings.
+//! Embedded English/Romanian/French user-interface strings.
 //!
 //! English source strings are used as lookup keys, exactly like the former Qt
 //! `tr()` calls. The Romanian catalog is compiled into the binary, so no
@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 pub enum Language {
     English,
     Romanian,
+    French,
 }
 
 static LANGUAGE: OnceLock<Language> = OnceLock::new();
@@ -43,6 +44,9 @@ pub fn detect_language(var: impl Fn(&str) -> Option<String>) -> Language {
         if lower.starts_with("ro") {
             return Language::Romanian;
         }
+        if lower.starts_with("fr") {
+            return Language::French;
+        }
         if lower.starts_with("en") || lower == "c" || lower.starts_with("c.") || lower == "posix" {
             return Language::English;
         }
@@ -55,11 +59,17 @@ fn romanian_catalog() -> &'static HashMap<&'static str, &'static str> {
     CATALOG.get_or_init(|| RO.iter().copied().collect())
 }
 
+fn french_catalog() -> &'static HashMap<&'static str, &'static str> {
+    static CATALOG: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    CATALOG.get_or_init(|| FR.iter().copied().collect())
+}
+
 /// Translates a plain string. Unknown strings are returned unchanged.
 pub fn tr(source: &'static str) -> &'static str {
     match language() {
         Language::English => source,
         Language::Romanian => romanian_catalog().get(source).copied().unwrap_or(source),
+        Language::French => french_catalog().get(source).copied().unwrap_or(source),
     }
 }
 
@@ -73,6 +83,8 @@ pub fn romanian_plural_form(n: u64) -> usize {
         2
     }
 }
+/// French plural form index
+pub fn french_plural_form(n: u64) -> usize { if n < 2 { 0 } else { 1 } }
 
 /// Translates a numerus string. `one` is also the catalog key; `%n` is
 /// replaced with the count.
@@ -85,6 +97,11 @@ pub fn trn(one: &'static str, other: &'static str, n: u64) -> String {
                 other
             }
         }
+        Language::French => FR_PLURALS
+            .iter()
+            .find(|(key, _)| *key == one)
+            .map(|(_, forms)| forms[french_plural_form(n)])
+            .unwrap_or(if n == 1 { one } else { other }),
         Language::Romanian => RO_PLURALS
             .iter()
             .find(|(key, _)| *key == one)
@@ -399,7 +416,295 @@ const RO_PLURALS: &[(&str, [&str; 3])] = &[
         ],
     ),
 ];
+const FR: &[(&str, &str)] = &[
+    // Main dialog
+    (" px", " px"),
+    ("90° clockwise", "90° dans le sens horaire"),
+    ("90° counter-clockwise", "90° dans le sens antihoraire"),
+    ("Auto", "Automatique"),
+    ("Browse...", "Parcourir..."),
+    ("By height (width automatic)", "Par hauteur (largeur automatique)"),
+    ("By width (height automatic)", "Par largeur (hauteur automatique)"),
+    ("Canceled", "Annulé"),
+    ("Choose Output Folder", "Choisir le dossier de sortie"),
+    (
+        "Choose a filename suffix or enable the no-suffix/overwrite option.",
+        "Choisissez un suffixe de nom de fichier ou activez l'option sans suffixe/écrasement.",
+    ),
+    ("Choose an output folder", "Choisissez un dossier de sortie"),
+    (
+        "Choose an output folder or enable 'Same folder as source'.",
+        "Choisissez un dossier de sortie ou activez «\u{a0}Même dossier que la source\u{a0}».",
+    ),
+    ("Completed with errors", "Terminé avec des erreurs"),
+    ("Conversion", "Conversion"),
+    ("Convert Images", "Convertir les images"),
+    ("Converting images...", "Conversion des images..."),
+    ("Do not enlarge smaller images", "Ne pas agrandir les images plus petites"),
+    ("Done", "Terminé"),
+    ("Duplicate output names", "Noms de sortie en double"),
+    (
+        "Each image is fitted inside this box while preserving its aspect ratio.",
+        "Chaque image est ajustée à l'intérieur de ces dimensions en conservant son rapport d'aspect.",
+    ),
+    ("Existing output files", "Fichiers de sortie existants"),
+    ("Filename suffix:", "Suffixe du nom de fichier\u{a0}:"),
+    ("Fit inside width × height", "Ajuster dans largeur × hauteur"),
+    ("Format:", "Format\u{a0}:"),
+    (
+        "Height is calculated automatically for each image so its aspect ratio is preserved.",
+        "La hauteur est calculée automatiquement pour chaque image afin de conserver son rapport d'aspect.",
+    ),
+    ("Height:", "Hauteur\u{a0}:"),
+    ("ImageMagick not found", "ImageMagick introuvable"),
+    ("Invalid output folder", "Dossier de sortie invalide"),
+    ("Invalid resize size", "Dimensions de redimensionnement invalides"),
+    ("Missing suffix", "Suffixe manquant"),
+    ("Invalid suffix", "Suffixe invalide"),
+    (
+        "The filename suffix cannot contain '/'.",
+        "Le suffixe du nom de fichier ne peut pas contenir «\u{a0}/\u{a0}».",
+    ),
+    ("Output", "Sortie"),
+    ("Output folder is not writable", "Le dossier de sortie n'est pas accessible en écriture"),
+    ("Output folder required", "Dossier de sortie requis"),
+    ("Output folder:", "Dossier de sortie\u{a0}:"),
+    ("Overwrite original files", "Écraser les fichiers originaux"),
+    ("Overwrite source images?", "Écraser les images source\u{a0}?"),
+    ("Process", "Traiter"),
+    ("Quality:", "Qualité\u{a0}:"),
+    ("Remove EXIF and other metadata", "Supprimer les données EXIF et autres métadonnées"),
+    ("Resize", "Redimensionnement"),
+    ("Resize Images", "Redimensionner les images"),
+    ("Resize mode:", "Mode de redimensionnement\u{a0}:"),
+    ("Resizing images...", "Redimensionnement des images..."),
+    ("Rotate Images Left", "Pivoter les images à gauche"),
+    ("Rotate Images Right", "Pivoter les images à droite"),
+    ("Rotate each selected image %1.", "Faire pivoter chaque image sélectionnée de %1."),
+    ("Rotating images...", "Rotation des images..."),
+    ("Rotation", "Rotation"),
+    ("Same folder as source", "Même dossier que la source"),
+    (
+        "The 'magick' executable was not found in PATH.\n\nInstall ImageMagick 7 and try again.",
+        "L'exécutable «\u{a0}magick\u{a0}» est introuvable dans le PATH.\n\nInstallez ImageMagick 7 et réessayez.",
+    ),
+    ("The selected output folder does not exist.", "Le dossier de sortie sélectionné n'existe pas."),
+    (
+        "Two or more selected images would create the same output filename:\n\n%1\n\nChange the filename suffix or choose a different output folder.",
+        "Au moins deux images sélectionnées créeraient le même nom de fichier de sortie\u{a0}:\n\n%1\n\nModifiez le suffixe du nom de fichier ou choisissez un autre dossier de sortie.",
+    ),
+    ("Use original base name (no suffix)", "Utiliser le nom d'origine (sans suffixe)"),
+    (
+        "Width and height used by the selected resize mode must be greater than zero.",
+        "La largeur et la hauteur utilisées par le mode de redimensionnement sélectionné doivent être supérieures à zéro.",
+    ),
+    (
+        "Width is calculated automatically for each image so its aspect ratio is preserved.",
+        "La largeur est calculée automatiquement pour chaque image afin de conserver son rapport d'aspect.",
+    ),
+    ("Width:", "Largeur\u{a0}:"),
+    (
+        "You do not have permission to write to the selected output folder.",
+        "Vous n'avez pas l'autorisation d'écrire dans le dossier de sortie sélectionné.",
+    ),
+    ("Processing", "Traitement"),
+    ("Parallel jobs:", "Tâches parallèles\u{a0}:"),
+    (
+        "Number of image-processing jobs allowed to run at the same time.",
+        "Nombre de tâches de traitement d'images pouvant s'exécuter en même temps.",
+    ),
+    (
+        "Processing was canceled.\n\nSuccessful: %1\nFailed: %2\nCanceled or not processed: %3",
+        "Le traitement a été annulé.\n\nRéussies\u{a0}: %1\nÉchouées\u{a0}: %2\nAnnulées ou non traitées\u{a0}: %3",
+    ),
+    ("Output conflicts with selected source", "La sortie est en conflit avec une source sélectionnée"),
+    (
+        "An output path would replace another selected source image:\n\n%1\n\nChange the filename suffix or output folder.",
+        "Un chemin de sortie remplacerait une autre image source sélectionnée\u{a0}:\n\n%1\n\nModifiez le suffixe du nom de fichier ou le dossier de sortie.",
+    ),
+    ("Dangling output symbolic link", "Lien symbolique de sortie orphelin"),
+    (
+        "An output path is a symbolic link whose target does not exist:\n\n%1\n\nChoose a different filename or output folder before continuing.",
+        "Un chemin de sortie est un lien symbolique dont la cible n'existe pas\u{a0}:\n\n%1\n\nChoisissez un autre nom de fichier ou un autre dossier de sortie avant de continuer.",
+    ),
+    ("Hard-linked output files", "Fichiers de sortie avec liens physiques"),
+    ("\n\n[additional details omitted]", "\n\n[détails supplémentaires omis]"),
+    ("Errors:\n%1", "Erreurs\u{a0}:\n%1"),
+    ("Warnings:\n%1", "Avertissements\u{a0}:\n%1"),
+    ("Completed with warnings", "Terminé avec des avertissements"),
+    (
+        "Successful: %1\nFailed: %2\nWarnings: %3",
+        "Réussies\u{a0}: %1\nÉchouées\u{a0}: %2\nAvertissements\u{a0}: %3",
+    ),
+    (
+        "Removing metadata also removes embedded ICC color profiles.",
+        "La suppression des métadonnées supprime aussi les profils de couleur ICC intégrés.",
+    ),
+    ("Output format unavailable", "Format de sortie indisponible"),
+    (
+        "ImageMagick cannot write the following output format(s) on this system:\n\n%1\n\nInstall the required encoder/delegate or choose a different output format.",
+        "ImageMagick ne peut pas écrire les formats de sortie suivants sur ce système\u{a0}:\n\n%1\n\nInstallez l'encodeur ou le délégué nécessaire, ou choisissez un autre format de sortie.",
+    ),
+    ("Original files will be replaced.", "Les fichiers originaux seront remplacés."),
+    (
+        "JPEG files with non-normal EXIF Orientation are rotated losslessly by updating metadata when XMP Orientation is absent or matches EXIF. For other JPEG files, jpegtran was not found, so ImageMagick will re-encode them.",
+        "Les fichiers JPEG dont l'orientation EXIF n'est pas normale sont pivotés sans perte en mettant à jour les métadonnées lorsque l'orientation XMP est absente ou identique à l'EXIF. Pour les autres fichiers JPEG, jpegtran est introuvable\u{a0}: ImageMagick les réencodera.",
+    ),
+    (
+        "JPEG files with non-normal EXIF Orientation are rotated losslessly by updating metadata when XMP Orientation is absent or matches EXIF. Other JPEG files use jpegtran when possible and fall back to ImageMagick only when necessary.",
+        "Les fichiers JPEG dont l'orientation EXIF n'est pas normale sont pivotés sans perte en mettant à jour les métadonnées lorsque l'orientation XMP est absente ou identique à l'EXIF. Les autres fichiers JPEG utilisent jpegtran lorsque c'est possible et ne basculent vers ImageMagick qu'en cas de nécessité.",
+    ),
+    (
+        "Lossless JPEG rotation was not possible; the image was re-encoded with ImageMagick.",
+        "La rotation JPEG sans perte n'a pas été possible ; l'image a été réencodée avec ImageMagick.",
+    ),
+    (
+        "Lossless JPEG orientation update was not possible; the image was re-encoded with ImageMagick.",
+        "La mise à jour sans perte de l'orientation JPEG n'a pas été possible ; l'image a été réencodée avec ImageMagick.",
+    ),
+    (
+        "JPEG Orientation metadata is malformed or unsupported; lossless rotation was skipped and the image was re-encoded with ImageMagick.",
+        "Les métadonnées d'orientation JPEG sont mal formées ou non prises en charge ; la rotation sans perte a été ignorée et l'image a été réencodée avec ImageMagick.",
+    ),
+    (
+        "JPEG EXIF and XMP Orientation metadata disagree; lossless rotation was skipped and the image was re-encoded with ImageMagick.",
+        "Les métadonnées d'orientation JPEG EXIF et XMP ne concordent pas ; la rotation sans perte a été ignorée et l'image a été réencodée avec ImageMagick.",
+    ),
+    // Batch runner
+    ("%1: %2", "%1\u{a0}: %2"),
+    ("Cancel", "Annuler"),
+    ("Could not start ImageMagick.", "Impossible de démarrer ImageMagick."),
+    ("ImageMagick failed.", "ImageMagick a échoué."),
+    (
+        "%1\nCompleted %2 of %3\nRunning jobs: %4",
+        "%1\n%2 terminées sur %3\nTâches en cours\u{a0}: %4",
+    ),
+    ("Canceling running jobs...", "Annulation des tâches en cours..."),
+    (
+        "The image processor reported success but did not create the output file.",
+        "Le processeur d'images a signalé un succès mais n'a pas créé le fichier de sortie.",
+    ),
+    (
+        "Could not atomically replace the output file: %1",
+        "Impossible de remplacer le fichier de sortie de façon atomique\u{a0}: %1",
+    ),
+    (
+        "Could not preserve existing file permissions.",
+        "Impossible de conserver les permissions du fichier existant.",
+    ),
+    (
+        "Could not preserve existing file metadata: %1",
+        "Impossible de conserver les métadonnées du fichier existant\u{a0}: %1",
+    ),
+    ("Could not read JPEG data.", "Impossible de lire les données JPEG."),
+    (
+        "JPEG EXIF Orientation could not be updated losslessly.",
+        "L'orientation EXIF JPEG n'a pas pu être mise à jour sans perte.",
+    ),
+    ("Could not write temporary JPEG data.", "Impossible d'écrire les données JPEG temporaires."),
+    // Generic dialog buttons
+    ("OK", "OK"),
+    ("Details", "Détails"),
+    // Command line
+    (
+        "Batch image tools for Xfce Thunar",
+        "Outils de traitement d'images par lot pour Xfce Thunar",
+    ),
+    (
+        "Choose exactly one operation: --resize, --rotate-left, --rotate-right or --convert.",
+        "Choisissez exactement une opération\u{a0}: --resize, --rotate-left, --rotate-right ou --convert.",
+    ),
+    ("Image files or file:// URLs.", "Fichiers image ou URL file://."),
+    ("Invalid operation", "Opération invalide"),
+    ("No images selected", "Aucune image sélectionnée"),
+    (
+        "No valid local image files were provided.",
+        "Aucun fichier image local valide n'a été fourni.",
+    ),
+    ("Open the format conversion dialog.", "Ouvre la boîte de dialogue de conversion de format."),
+    ("Open the resize dialog.", "Ouvre la boîte de dialogue de redimensionnement."),
+    (
+        "Rotate images 90 degrees clockwise.",
+        "Fait pivoter les images de 90 degrés dans le sens horaire.",
+    ),
+    (
+        "Rotate images 90 degrees counter-clockwise.",
+        "Fait pivoter les images de 90 degrés dans le sens antihoraire.",
+    ),
+    ("Thunar Image Converter", "Thunar Image Converter"),
+    ("Usage:", "Utilisation\u{a0}:"),
+    ("Options:", "Options\u{a0}:"),
+    ("Arguments:", "Arguments\u{a0}:"),
+    (
+        "Displays help on commandline options.",
+        "Affiche l'aide sur les options de la ligne de commande.",
+    ),
+    ("Displays version information.", "Affiche les informations de version."),
+    (
+        "Manage this application's Thunar Custom Actions (uca.xml).",
+        "Gère les actions personnalisées Thunar de l'application (uca.xml).",
+    ),
+    (
+        "uca.xml to use with --uca (default: ~/.config/Thunar/uca.xml).",
+        "Fichier uca.xml à utiliser avec --uca (par défaut\u{a0}: ~/.config/Thunar/uca.xml).",
+    ),
+    (
+        "Executable written into the actions (default: this program).",
+        "Exécutable écrit dans les actions (par défaut\u{a0}: ce programme).",
+    ),
+    ("Unknown option '%1'.", "Option inconnue «\u{a0}%1\u{a0}»."),
+    ("Missing value after '%1'.", "Valeur manquante après «\u{a0}%1\u{a0}»."),
+    (
+        "Invalid --uca action '%1'. Use check, install or remove.",
+        "Action --uca invalide «\u{a0}%1\u{a0}». Utilisez check, install ou remove.",
+    ),
+    (
+        "--uca cannot be combined with image operations or files.",
+        "--uca ne peut pas être combiné avec des opérations sur les images ou des fichiers.",
+    ),
+];
 
+const FR_PLURALS: &[(&str, [&str; 2])] = &[
+    (
+        "%n image selected",
+        ["%n image sélectionnée", "%n images sélectionnées"],
+    ),
+    (
+        "%n output file already exists and will be replaced.",
+        [
+            "%n fichier de sortie existe déjà et sera remplacé.",
+            "%n fichiers de sortie existent déjà et seront remplacés.",
+        ],
+    ),
+    (
+        "%n source image will be overwritten. This cannot be undone by this application.",
+        [
+            "%n image source sera écrasée. Cette action ne peut pas être annulée par cette application.",
+            "%n images source seront écrasées. Cette action ne peut pas être annulée par cette application.",
+        ],
+    ),
+    (
+        "Processed %n image successfully.",
+        [
+            "%n image a été traitée avec succès.",
+            "%n images ont été traitées avec succès.",
+        ],
+    ),
+    (
+        "%n output file has multiple hard links. Atomic replacement changes only the selected path; other hard links will keep the previous file content.\n\nContinue?",
+        [
+            "%n fichier de sortie a plusieurs liens physiques. Le remplacement atomique ne modifie que le chemin sélectionné ; les autres liens physiques conserveront l'ancien contenu du fichier.\n\nContinuer\u{a0}?",
+            "%n fichiers de sortie ont plusieurs liens physiques. Le remplacement atomique ne modifie que les chemins sélectionnés ; les autres liens physiques conserveront l'ancien contenu des fichiers.\n\nContinuer\u{a0}?",
+        ],
+    ),
+    (
+        "%n warning was reported.",
+        [
+            "%n avertissement a été signalé.",
+            "%n avertissements ont été signalés.",
+        ],
+    ),
+];
 #[cfg(test)]
 mod tests {
     use super::*;

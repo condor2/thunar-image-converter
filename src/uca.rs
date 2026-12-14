@@ -305,6 +305,19 @@ pub fn labels(var: impl Fn(&str) -> Option<String>) -> Labels {
         .find(|value| !value.is_empty())
         .unwrap_or_default()
         .to_lowercase();
+    if lang.starts_with("fr") {
+        return Labels {
+            submenu: "Outils image",
+            resize: "Redimensionner les images...",
+            rotate_left: "Pivoter à gauche de 90°",
+            rotate_right: "Pivoter à droite de 90°",
+            convert: "Convertir les images…",
+            resize_desc: "Redimensionne les images sélectionnées.",
+            rotate_left_desc: "Fait pivoter les images sélectionnées de 90° dans le sens antihoraire.",
+            rotate_right_desc: "Fait pivoter les images sélectionnées de 90° dans le sens horaire.",
+            convert_desc: "Convertit les images sélectionnées dans un autre format.",
+        };
+    }
     if lang.starts_with("ro") {
         Labels {
             submenu: "Instrumente imagini",
@@ -654,6 +667,8 @@ mod tests {
         assert_eq!(shell_quote("/home/a b/x"), "'/home/a b/x'");
         let ro = labels(|name| (name == "LANG").then(|| "ro_RO.UTF-8".to_owned()));
         assert_eq!(ro.submenu, "Instrumente imagini");
+        let fr = labels(|name| (name == "LANG").then(|| "fr_BE.UTF-8".to_owned()));
+        assert_eq!(fr.submenu, "Outils image");
         assert!(patterns().starts_with("*.jpg;*.JPG;*.jpeg;*.JPEG"));
     }
 
