@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [package]
 name = "thunar-image-converter"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 rust-version = "1.92"
 description = "Batch image resize, rotate and conversion integration for Xfce Thunar"

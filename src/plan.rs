@@ -139,6 +139,9 @@ pub struct Options {
     pub same_output_folder: bool,
     pub output_directory: Option<PathBuf>,
     pub parallel_jobs: usize,
+    /// Folders selected in Thunar (absolute). Images found inside them keep
+    /// their subfolder structure below a custom output folder.
+    pub source_roots: Vec<PathBuf>,
 }
 
 impl Options {
@@ -157,6 +160,7 @@ impl Options {
             same_output_folder: true,
             output_directory: None,
             parallel_jobs: 1,
+            source_roots: Vec::new(),
         }
     }
 
@@ -173,6 +177,26 @@ impl Options {
         }
     }
 
+    /// Subfolder of an image below the selected folder that contains it
+    /// (empty for individually selected files). With several selected
+    /// folders, the folder's own name is kept as the first component so
+    /// their contents cannot collide.
+    fn relative_subdirectory(&self, input: &Path) -> PathBuf {
+        let Some(parent) = input.parent() else {
+            return PathBuf::new();
+        };
+        let Some(root) =
+            self.source_roots.iter().filter(|root| parent.starts_with(root)).max_by_key(|root| root.as_os_str().len())
+        else {
+            return PathBuf::new();
+        };
+        let relative = parent.strip_prefix(root).unwrap_or(Path::new(""));
+        match (self.source_roots.len() > 1, root.file_name()) {
+            (true, Some(name)) => Path::new(name).join(relative),
+            _ => relative.to_path_buf(),
+        }
+    }
+
     /// The output path requested for an input (before symlink resolution).
     pub fn output_path(&self, input: &Path) -> PathBuf {
         let (base, suffix) = input.file_name().map(fsutil::split_file_name).unwrap_or_default();
@@ -181,7 +205,7 @@ impl Options {
 
         let directory = self
             .custom_output_directory()
-            .map(Path::to_path_buf)
+            .map(|custom| custom.join(self.relative_subdirectory(input)))
             .unwrap_or_else(|| input.parent().map(Path::to_path_buf).unwrap_or_default());
 
         let mut file_name = fsutil::concat_os(&[&base, OsStr::new(name_suffix)]);
@@ -241,6 +265,93 @@ impl Options {
         args.push(output.as_os_str().to_owned());
         args
     }
+
+    /// The resize target a worker needs to compute a JPEG decode hint.
+    pub fn jpeg_resize(&self) -> Option<JpegResize> {
+        (self.mode == Mode::Resize).then_some(JpegResize {
+            mode: self.resize_mode,
+            width: self.width,
+            height: self.height,
+        })
+    }
+}
+
+/// Resize target used for the `jpeg:size` decode hint.
+///
+/// The hint lets libjpeg decode a large JPEG directly at 1/2, 1/4 or 1/8
+/// scale (DCT scaling), several times faster than a full decode. The decoded
+/// image always stays at least twice the final size, so the resize result is
+/// visually identical. It is computed by the worker, right before the file
+/// is processed: planning stays fast for huge batches, the header reads run
+/// in parallel, and the file is already in the page cache for ImageMagick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct JpegResize {
+    pub mode: ResizeMode,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl JpegResize {
+    /// `["-define", "jpeg:size=WxH"]` for a JPEG that can be decoded at a
+    /// reduced scale; None for anything else.
+    pub fn decode_arguments(&self, input: &Path) -> Option<[OsString; 2]> {
+        if !fsutil::is_jpeg_content(input) {
+            return None;
+        }
+        let (orientation, (width, height)) = jpeg::inspect_file_with_size(input)?;
+        let hint = jpeg_decode_hint(self.mode, self.width, self.height, width, height, orientation)?;
+        Some(["-define".into(), format!("jpeg:size={hint}").into()])
+    }
+}
+
+/// See [`JpegResize`]. `width`/`height` are the stored JPEG
+/// dimensions; the resize targets apply after `-auto-orient`.
+///
+/// ImageMagick divides the stored size by `floor(min(w / hint_w, h / hint_h))`
+/// and, when that is below 1, even upscales during decode. The hint is
+/// therefore only emitted when a reduction is possible and is chosen so the
+/// divisor is exactly 2, 4 or 8.
+pub fn jpeg_decode_hint(
+    resize_mode: ResizeMode,
+    target_width: u32,
+    target_height: u32,
+    width: u32,
+    height: u32,
+    orientation: jpeg::OrientationInfo,
+) -> Option<String> {
+    let (tw, th) = (u64::from(target_width), u64::from(target_height));
+    let (w, h) = (u64::from(width), u64::from(height));
+    // The final size is at most 1/(2d) of the oriented size in either axis.
+    let fits = |d: u64, ow: u64, oh: u64| match resize_mode {
+        ResizeMode::Width => tw > 0 && 2 * d * tw <= ow,
+        ResizeMode::Height => th > 0 && 2 * d * th <= oh,
+        ResizeMode::Fit => tw > 0 && th > 0 && (2 * d * tw <= ow || 2 * d * th <= oh),
+    };
+    let transposed = |value: i32| (5..=8).contains(&value);
+    let known = |value: i32| (0..=8).contains(&value);
+    // -auto-orient follows EXIF; when EXIF and XMP disagree about whether
+    // the axes are swapped, or either is unreadable, both must fit.
+    let candidates: &[bool] = if known(orientation.exif)
+        && known(orientation.xmp)
+        && (orientation.xmp == 0 || transposed(orientation.xmp) == transposed(orientation.exif))
+    {
+        if transposed(orientation.exif) {
+            &[true]
+        } else {
+            &[false]
+        }
+    } else {
+        &[false, true]
+    };
+
+    [8u64, 4, 2]
+        .into_iter()
+        .find(|&d| {
+            candidates.iter().all(|&swap| if swap { fits(d, h, w) } else { fits(d, w, h) })
+                && w / (w / d) == d
+                && h / (h / d) == d
+        })
+        .map(|d| format!("{}x{}", w / d, h / d))
 }
 
 /// The directory entry that is atomically replaced: symbolic links to an
@@ -296,6 +407,46 @@ pub fn required_writable_formats(options: &Options, files: &[PathBuf]) -> Vec<St
     formats
 }
 
+/// Removes images found by a folder scan that are the output of another
+/// image of the same batch (typically the result of an earlier run, such as
+/// `photo_converted.webp` next to `photo.jpg`). They would otherwise be
+/// reported as a conflict with a selected source. Individually selected
+/// files are never removed. Returns the kept files and the number removed.
+///
+/// Only names carrying the filename suffix are recognised: without a suffix
+/// (`a.png` → `a.jpg`), a matching file may just as well be an unrelated
+/// original, so it stays in the batch and `analyze_outputs` refuses the
+/// conflict instead of letting the original be replaced.
+pub fn without_previous_outputs(
+    options: &Options,
+    files: Vec<PathBuf>,
+    scanned: &HashSet<PathBuf>,
+) -> (Vec<PathBuf>, usize) {
+    if options.no_suffix || options.suffix.is_empty() {
+        return (files, 0);
+    }
+    let mut identities = fsutil::IdentityCache::default();
+    let sources: Vec<PathBuf> = files.iter().map(|input| identities.identity(input)).collect();
+    let outputs: HashSet<PathBuf> = files
+        .iter()
+        .zip(&sources)
+        .filter_map(|(input, source)| {
+            let output =
+                identities.identity(&resolved_commit_path(&fsutil::absolute_path(&options.output_path(input))));
+            (output != *source).then_some(output)
+        })
+        .collect();
+    let before = files.len();
+    let kept: Vec<PathBuf> = files
+        .into_iter()
+        .zip(sources)
+        .filter(|(input, source)| !scanned.contains(input) || !outputs.contains(source))
+        .map(|(input, _)| input)
+        .collect();
+    let removed = before - kept.len();
+    (kept, removed)
+}
+
 /// Everything the dialog must refuse or confirm before a batch starts.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct OutputAnalysis {
@@ -311,7 +462,8 @@ pub fn analyze_outputs(options: &Options, files: &[PathBuf]) -> OutputAnalysis {
     let mut analysis = OutputAnalysis::default();
     let mut planned: HashSet<PathBuf> = HashSet::new();
     let mut seen_hard_linked: HashSet<PathBuf> = HashSet::new();
-    let selected: HashSet<PathBuf> = files.iter().map(|f| fsutil::identity_path(&fsutil::absolute_path(f))).collect();
+    let mut identities = fsutil::IdentityCache::default();
+    let selected: HashSet<PathBuf> = files.iter().map(|f| identities.identity(f)).collect();
 
     for input in files {
         let target = fsutil::absolute_path(&options.output_path(input));
@@ -323,8 +475,8 @@ pub fn analyze_outputs(options: &Options, files: &[PathBuf]) -> OutputAnalysis {
         }
 
         let commit_target = resolved_commit_path(&target);
-        let target_identity = fsutil::identity_path(&commit_target);
-        let source_identity = fsutil::identity_path(&source);
+        let target_identity = identities.identity(&commit_target);
+        let source_identity = identities.identity(&source);
 
         if !planned.insert(target_identity.clone()) {
             analysis.duplicate_names.push(fsutil::file_name_lossy(&target));
@@ -371,6 +523,9 @@ pub struct Job {
     pub success_warning: Option<String>,
     /// `Some(clockwise)` for a metadata-only JPEG orientation update.
     pub metadata_rotation: Option<bool>,
+    /// Resize target for the JPEG decode hint, added to the ImageMagick
+    /// arguments (not to the fallback) by the worker.
+    pub jpeg_resize: Option<JpegResize>,
     pub temporary_output: PathBuf,
     pub final_output: PathBuf,
 }
@@ -394,6 +549,7 @@ pub fn build_jobs(options: &Options, files: &[PathBuf], magick: &Path, jpegtran:
                 fallback: None,
                 success_warning: None,
                 metadata_rotation: None,
+                jpeg_resize: options.jpeg_resize(),
                 temporary_output: temporary_output.clone(),
                 final_output,
             };
@@ -467,6 +623,84 @@ mod tests {
 
     fn os(args: &[OsString]) -> Vec<String> {
         args.iter().map(|a| a.to_string_lossy().into_owned()).collect()
+    }
+
+    #[test]
+    fn folder_structure_is_kept_below_a_custom_output_folder() {
+        let mut o = Options::new(Mode::Convert);
+        o.format = OutputFormat::Webp;
+        o.no_suffix = true;
+        o.source_roots = vec![PathBuf::from("/shop/products")];
+        // Same folder as source: next to each image.
+        assert_eq!(o.output_path(Path::new("/shop/products/a/b/x.jpg")), PathBuf::from("/shop/products/a/b/x.webp"));
+        o.same_output_folder = false;
+        o.output_directory = Some(PathBuf::from("/out"));
+        assert_eq!(o.output_path(Path::new("/shop/products/a/b/x.jpg")), PathBuf::from("/out/a/b/x.webp"));
+        assert_eq!(o.output_path(Path::new("/shop/products/x.jpg")), PathBuf::from("/out/x.webp"));
+        // Individually selected files outside the folders stay flat.
+        assert_eq!(o.output_path(Path::new("/elsewhere/y.png")), PathBuf::from("/out/y.webp"));
+        // Several folders: each keeps its own name; the deepest root wins.
+        o.source_roots = vec![PathBuf::from("/shop/products"), PathBuf::from("/shop/products/a"), PathBuf::from("/b")];
+        assert_eq!(o.output_path(Path::new("/shop/products/a/b/x.jpg")), PathBuf::from("/out/a/b/x.webp"));
+        assert_eq!(o.output_path(Path::new("/b/c/z.jpg")), PathBuf::from("/out/b/c/z.webp"));
+        // Rotation never uses an output folder.
+        let mut r = Options::new(Mode::RotateLeft);
+        r.source_roots = vec![PathBuf::from("/shop")];
+        assert_eq!(r.output_path(Path::new("/shop/a/x.jpg")), PathBuf::from("/shop/a/x_rotated.jpg"));
+    }
+
+    #[test]
+    fn previous_outputs_found_in_folders_are_skipped() {
+        let mut o = Options::new(Mode::Convert);
+        o.format = OutputFormat::Webp;
+        let files: Vec<PathBuf> =
+            ["/p/a.jpg", "/p/a_converted.webp", "/p/b_converted.webp", "/p/c.png"].iter().map(PathBuf::from).collect();
+        let scanned: HashSet<PathBuf> = files[..3].iter().cloned().collect();
+        let (kept, removed) = without_previous_outputs(&o, files.clone(), &scanned);
+        // a_converted.webp is a.jpg's output; b_converted.webp has no source
+        // in this batch and is converted again.
+        assert_eq!(kept, [&files[0], &files[2], &files[3]].map(PathBuf::clone));
+        assert_eq!(removed, 1);
+        // Explicitly selected files are never removed.
+        let (kept, removed) = without_previous_outputs(&o, files.clone(), &HashSet::new());
+        assert_eq!((kept.len(), removed), (4, 0));
+        // Without a suffix a matching name may be an unrelated original
+        // (a.png -> a.jpg next to an original a.jpg): nothing is removed, so
+        // the conflict is refused later instead of replacing the original.
+        o.no_suffix = true;
+        o.format = OutputFormat::Jpeg;
+        let originals: Vec<PathBuf> = ["/p/a.png", "/p/a.jpg"].iter().map(PathBuf::from).collect();
+        let (kept, removed) = without_previous_outputs(&o, originals.clone(), &originals.iter().cloned().collect());
+        assert_eq!((kept, removed), (originals.clone(), 0));
+        let analysis = analyze_outputs(&o, &originals);
+        assert_eq!(analysis.conflicting_sources, ["a.jpg"]);
+        o.no_suffix = false;
+        o.suffix.clear();
+        assert_eq!(without_previous_outputs(&o, originals.clone(), &originals.iter().cloned().collect()).1, 0);
+    }
+
+    #[test]
+    fn jpeg_decode_hints() {
+        let o = |exif| jpeg::OrientationInfo { exif, xmp: 0 };
+        let hint = |mode, w, h, iw, ih, orientation| jpeg_decode_hint(mode, w, h, iw, ih, orientation);
+        // 8000 px wide to 1920: decode at 1/2 (4000 >= 2 * 1920).
+        assert_eq!(hint(ResizeMode::Width, 1920, 0, 8000, 6000, o(1)).as_deref(), Some("4000x3000"));
+        assert_eq!(hint(ResizeMode::Width, 800, 0, 8000, 6000, o(0)).as_deref(), Some("2000x1500"));
+        assert_eq!(hint(ResizeMode::Width, 400, 0, 8000, 6000, o(1)).as_deref(), Some("1000x750"));
+        // Orientation 6 swaps the axes: the oriented width is 6000.
+        assert_eq!(hint(ResizeMode::Width, 1920, 0, 8000, 6000, o(6)), None);
+        assert_eq!(hint(ResizeMode::Width, 1400, 0, 8000, 6000, o(6)).as_deref(), Some("4000x3000"));
+        // Unreadable orientation: both axes must allow the reduction.
+        assert_eq!(hint(ResizeMode::Width, 1920, 0, 8000, 6000, o(-1)), None);
+        assert_eq!(hint(ResizeMode::Height, 0, 700, 8000, 6000, o(1)).as_deref(), Some("2000x1500"));
+        assert_eq!(hint(ResizeMode::Height, 0, 1080, 8000, 6000, o(1)).as_deref(), Some("4000x3000"));
+        assert_eq!(hint(ResizeMode::Fit, 1920, 1080, 8000, 6000, o(1)).as_deref(), Some("4000x3000"));
+        // No reduction possible: never hint (ImageMagick would upscale).
+        assert_eq!(hint(ResizeMode::Width, 1920, 0, 3000, 2000, o(1)), None);
+        assert_eq!(hint(ResizeMode::Width, 4000, 0, 500, 300, o(1)), None);
+        // The divisor must come out exact: 8001 / (8001 / 2) == 2.
+        assert_eq!(hint(ResizeMode::Width, 1000, 0, 8001, 6001, o(1)).as_deref(), Some("2000x1500"));
+        assert_eq!(hint(ResizeMode::Width, 0, 0, 8000, 6000, o(1)), None);
     }
 
     #[test]

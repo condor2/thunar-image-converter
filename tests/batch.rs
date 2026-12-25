@@ -8,7 +8,7 @@ use std::process::Command;
 
 use thunar_image_converter::plan::{self, Mode, Options, OutputFormat, ResizeMode};
 use thunar_image_converter::runner::Batch;
-use thunar_image_converter::{fsutil, jpeg, magick};
+use thunar_image_converter::{fsutil, jpeg, magick, scan};
 
 struct Scratch(PathBuf);
 
@@ -237,4 +237,53 @@ fn with_exif_orientation(jpeg_data: &[u8], orientation: u16) -> Vec<u8> {
     out.extend_from_slice(&payload);
     out.extend_from_slice(&jpeg_data[2..]);
     out
+}
+
+#[test]
+fn convert_folder_tree_into_output_folder_keeping_structure() {
+    let Some(magick) = magick_or_skip() else { return };
+    let dir = Scratch::new("folder");
+    let products = dir.path("products");
+    fs::create_dir_all(products.join("shoes/red")).unwrap();
+    make_image(&magick, &["-size", "64x48", "xc:blue"], &products.join("a.png"));
+    make_image(&magick, &["-size", "64x48", "xc:red"], &products.join("shoes/b.jpg"));
+    make_image(&magick, &["-size", "64x48", "xc:red"], &products.join("shoes/red/c.gif"));
+    fs::write(products.join("shoes/readme.txt"), b"not an image").unwrap();
+    let output = dir.path("out");
+    fs::create_dir_all(&output).unwrap();
+
+    let found = scan::collect_images(std::slice::from_ref(&products), true, &[]);
+    assert_eq!(found.files.len(), 3, "{found:?}");
+
+    let mut options = Options::new(Mode::Convert);
+    options.format = OutputFormat::Webp;
+    options.no_suffix = true;
+    options.same_output_folder = false;
+    options.output_directory = Some(output.clone());
+    options.source_roots = vec![products.clone()];
+    options.parallel_jobs = 2;
+    for file in &found.files {
+        fs::create_dir_all(options.output_path(file).parent().unwrap()).unwrap();
+    }
+    let summary = run(&options, &found.files, &magick);
+    assert_eq!((summary.succeeded, summary.failed), (3, 0), "{summary:?}");
+    assert_eq!(identify(&magick, &output.join("a.webp")), "WEBP 64x48");
+    assert_eq!(identify(&magick, &output.join("shoes/b.webp")), "WEBP 64x48");
+    assert_eq!(identify(&magick, &output.join("shoes/red/c.webp")), "WEBP 64x48");
+}
+
+#[test]
+fn large_jpeg_resize_uses_decode_hint_with_identical_dimensions() {
+    let Some(magick) = magick_or_skip() else { return };
+    let dir = Scratch::new("hint");
+    let input = dir.path("big.jpg");
+    make_image(&magick, &["-size", "2400x1600", "gradient:red-blue", "-quality", "90"], &input);
+
+    let mut options = Options::new(Mode::Resize);
+    options.width = 500;
+    let jobs = plan::build_jobs(&options, std::slice::from_ref(&input), &magick, None);
+    assert!(jobs[0].jpeg_resize.unwrap().decode_arguments(&input).is_some(), "2400 px to 500 px allows 1/2 scale");
+    let summary = Batch::run_blocking(jobs, 1);
+    assert_eq!(summary.succeeded, 1, "{summary:?}");
+    assert_eq!(identify(&magick, &dir.path("big_resized.jpg")), "JPEG 500x333");
 }

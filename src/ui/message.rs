@@ -12,6 +12,7 @@ pub enum Kind {
     Information,
     Warning,
     Error,
+    Question,
 }
 
 impl Kind {
@@ -20,22 +21,34 @@ impl Kind {
             Kind::Information => "dialog-information",
             Kind::Warning => "dialog-warning",
             Kind::Error => "dialog-error",
+            Kind::Question => "dialog-question",
         }
     }
 }
 
-/// Shows a message and waits until it is dismissed.
-///
-/// With `confirm`, the box offers Cancel (default) and OK and returns
-/// `true` only for OK. Without it, a single OK button is shown.
+/// The buttons of a message box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Buttons {
+    /// A single OK button.
+    Acknowledge,
+    /// Cancel (default) and a destructive-styled OK: for overwrites.
+    ConfirmRisky,
+    /// Cancel and a suggested-styled default button with this label: for
+    /// questions where continuing is the expected answer.
+    Proceed(&'static str),
+}
+
+/// Shows a message and waits until it is dismissed. Returns `true` for the
+/// OK/proceed button; closing the window or Escape counts as Cancel.
 pub async fn show(
     parent: Option<&gtk::Window>,
     kind: Kind,
     title: &str,
     text: &str,
     details: Option<&str>,
-    confirm: bool,
+    choice: Buttons,
 ) -> bool {
+    let confirm = choice != Buttons::Acknowledge;
     let (sender, receiver) = async_channel::bounded::<bool>(1);
 
     let window = gtk::Window::builder()
@@ -112,7 +125,10 @@ pub async fn show(
 
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
-    let ok = gtk::Button::with_label(tr("OK"));
+    let ok = gtk::Button::with_label(match choice {
+        Buttons::Proceed(label) => label,
+        _ => tr("OK"),
+    });
     let default_button = if confirm {
         let cancel = gtk::Button::with_label(tr("Cancel"));
         buttons.append(&cancel);
@@ -124,8 +140,13 @@ pub async fn show(
                 window.close();
             }
         });
-        ok.add_css_class("destructive-action");
-        cancel
+        if let Buttons::Proceed(_) = choice {
+            ok.add_css_class("suggested-action");
+            ok.clone()
+        } else {
+            ok.add_css_class("destructive-action");
+            cancel
+        }
     } else {
         ok.add_css_class("suggested-action");
         ok.clone()
@@ -188,18 +209,23 @@ pub fn close_on_escape(window: &gtk::Window) {
 }
 
 pub async fn information(parent: &gtk::Window, title: &str, text: &str, details: Option<&str>) {
-    show(Some(parent), Kind::Information, title, text, details, false).await;
+    show(Some(parent), Kind::Information, title, text, details, Buttons::Acknowledge).await;
 }
 
 pub async fn warning(parent: &gtk::Window, title: &str, text: &str, details: Option<&str>) {
-    show(Some(parent), Kind::Warning, title, text, details, false).await;
+    show(Some(parent), Kind::Warning, title, text, details, Buttons::Acknowledge).await;
 }
 
 pub async fn error(parent: Option<&gtk::Window>, title: &str, text: &str) {
-    show(parent, Kind::Error, title, text, None, false).await;
+    show(parent, Kind::Error, title, text, None, Buttons::Acknowledge).await;
 }
 
 /// Warning with Cancel (default) and OK; `true` means continue.
 pub async fn confirm(parent: &gtk::Window, title: &str, text: &str) -> bool {
-    show(Some(parent), Kind::Warning, title, text, None, true).await
+    show(Some(parent), Kind::Warning, title, text, None, Buttons::ConfirmRisky).await
+}
+
+/// Question with Cancel and `proceed` (default); `true` means continue.
+pub async fn ask(parent: &gtk::Window, title: &str, text: &str, proceed: &'static str) -> bool {
+    show(Some(parent), Kind::Question, title, text, None, Buttons::Proceed(proceed)).await
 }

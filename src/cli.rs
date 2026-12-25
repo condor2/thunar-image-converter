@@ -2,6 +2,7 @@
 //! Command-line parsing. Arguments are parsed before GTK is initialized, so
 //! `--help`, `--version` and `--uca` work without a graphical session.
 
+use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
@@ -94,10 +95,24 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Usage
     Ok(Command::Gui { mode, arguments: positional })
 }
 
+/// Local files and folders given on the command line.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Inputs {
+    pub files: Vec<PathBuf>,
+    pub folders: Vec<PathBuf>,
+}
+
+impl Inputs {
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty() && self.folders.is_empty()
+    }
+}
+
 /// Turns positional arguments (paths or `file://` URLs) into absolute paths
-/// of existing regular files, removing exact duplicates.
-pub fn local_files(arguments: &[OsString]) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = Vec::new();
+/// of existing regular files and folders, removing exact duplicates.
+pub fn local_inputs(arguments: &[OsString]) -> Inputs {
+    let mut inputs = Inputs::default();
+    let mut seen: HashSet<PathBuf> = HashSet::with_capacity(arguments.len());
     for argument in arguments {
         let candidate = match file_url_to_path(argument) {
             Some(path) => Some(path),
@@ -106,13 +121,21 @@ pub fn local_files(arguments: &[OsString]) -> Vec<PathBuf> {
                 path.exists().then(|| fsutil::absolute_path(&path))
             }
         };
-        if let Some(path) = candidate.filter(|p| p.is_file()) {
-            if !files.contains(&path) {
-                files.push(path);
-            }
+        let Some(path) = candidate else {
+            continue;
+        };
+        let list = if path.is_file() {
+            &mut inputs.files
+        } else if path.is_dir() {
+            &mut inputs.folders
+        } else {
+            continue;
+        };
+        if seen.insert(path.clone()) {
+            list.push(path);
         }
     }
-    files
+    inputs
 }
 
 /// Decodes `file:///path` and `file://localhost/path` URLs.
@@ -170,16 +193,39 @@ pub fn help_text() -> String {
     for (option, description) in rows {
         out.push_str(&format!("  {option:<30} {description}\n"));
     }
-    out.push_str(&format!("\n{}\n  {:<30} {}\n", tr("Arguments:"), "files", tr("Image files or file:// URLs.")));
+    out.push_str(&format!(
+        "\n{}\n  {:<30} {}\n",
+        tr("Arguments:"),
+        "files",
+        tr("Image files, folders or file:// URLs.")
+    ));
     out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn args(list: &[&str]) -> Vec<OsString> {
         list.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn local_inputs_split_files_and_folders() {
+        let dir = std::env::temp_dir().join(format!("tic-cli-{}", fsutil::random_uuid()));
+        fs::create_dir_all(dir.join("sub")).unwrap();
+        fs::write(dir.join("a.jpg"), b"x").unwrap();
+        let a = dir.join("a.jpg").into_os_string();
+        let sub = dir.join("sub").into_os_string();
+        let url = OsString::from(format!("file://{}", dir.join("a.jpg").display()));
+        let missing = dir.join("missing.jpg").into_os_string();
+        let inputs = local_inputs(&[a, sub.clone(), url, missing, sub]);
+        assert_eq!(inputs.files, [dir.join("a.jpg")]);
+        assert_eq!(inputs.folders, [dir.join("sub")]);
+        assert!(!inputs.is_empty());
+        assert!(local_inputs(&[]).is_empty());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -6,12 +6,12 @@ mod message;
 mod progress;
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
+use crate::cli::Inputs;
 use crate::i18n::tr;
 use crate::plan::Mode;
 
@@ -35,13 +35,13 @@ fn application() -> gtk::Application {
 
 /// Shows the options dialog. Returns 0 when a batch completed and the
 /// dialog was accepted, 1 when it was canceled or closed.
-pub fn run_dialog(mode: Mode, files: Vec<PathBuf>) -> i32 {
+pub fn run_dialog(mode: Mode, inputs: Inputs) -> i32 {
     if !init() {
         return 1;
     }
     let app = application();
     let exit_code = Rc::new(Cell::new(1));
-    let files = Rc::new(files);
+    let inputs = Rc::new(inputs);
     // Signal handlers only hold weak references; this keeps the dialog
     // state alive for the lifetime of the main loop.
     let holder: Rc<RefCell<Option<Rc<dialog::Dialog>>>> = Rc::default();
@@ -49,7 +49,8 @@ pub fn run_dialog(mode: Mode, files: Vec<PathBuf>) -> i32 {
         let exit_code = Rc::clone(&exit_code);
         let holder = Rc::clone(&holder);
         app.connect_activate(move |app| {
-            let dialog = dialog::Dialog::build(app, mode, files.to_vec(), Rc::clone(&exit_code));
+            let dialog =
+                dialog::Dialog::build(app, mode, inputs.files.clone(), inputs.folders.clone(), Rc::clone(&exit_code));
             holder.replace(Some(dialog));
         });
     }

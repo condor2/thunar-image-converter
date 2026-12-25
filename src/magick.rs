@@ -47,6 +47,16 @@ pub fn can_write_format(format: &str) -> bool {
     writable
 }
 
+/// The formats of `formats` ImageMagick cannot write. Uncached coders are
+/// probed concurrently: each probe is a separate `magick` process.
+pub fn unwritable_formats(formats: &[String]) -> Vec<String> {
+    let writable: Vec<bool> = thread::scope(|scope| {
+        let probes: Vec<_> = formats.iter().map(|format| scope.spawn(move || can_write_format(format))).collect();
+        probes.into_iter().map(|probe| probe.join().unwrap_or(false)).collect()
+    });
+    formats.iter().zip(writable).filter(|(_, ok)| !ok).map(|(format, _)| format.clone()).collect()
+}
+
 fn probe_coder(program: &Path, coder: &str) -> bool {
     let extension = match coder {
         "JPEG" => "jpg".to_owned(),

@@ -1,0 +1,736 @@
+# Translation template for Thunar Image Converter.
+# Generated from the sources; do not edit by hand. After changing
+# user-interface strings, regenerate it with:
+#   UPDATE_POT=1 cargo test --lib template_is_up_to_date
+# Start a new language with: cp po/thunar-image-converter.pot po/<code>.po
+# Update a translation with: msgmerge --update po/<code>.po po/thunar-image-converter.pot
+msgid ""
+msgstr ""
+"Project-Id-Version: thunar-image-converter\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/cli.rs
+#, qt-format
+msgid "Missing value after '%1'."
+msgstr ""
+
+#: src/cli.rs
+#, qt-format
+msgid "Invalid --uca action '%1'. Use check, install or remove."
+msgstr ""
+
+#: src/cli.rs
+#, qt-format
+msgid "Unknown option '%1'."
+msgstr ""
+
+#: src/cli.rs
+msgid "--uca cannot be combined with image operations or files."
+msgstr ""
+
+#: src/cli.rs
+msgid "Displays help on commandline options."
+msgstr ""
+
+#: src/cli.rs
+msgid "Displays version information."
+msgstr ""
+
+#: src/cli.rs
+msgid "Open the resize dialog."
+msgstr ""
+
+#: src/cli.rs
+msgid "Rotate images 90 degrees counter-clockwise."
+msgstr ""
+
+#: src/cli.rs
+msgid "Rotate images 90 degrees clockwise."
+msgstr ""
+
+#: src/cli.rs
+msgid "Open the format conversion dialog."
+msgstr ""
+
+#: src/cli.rs
+msgid "Manage this application's Thunar Custom Actions (uca.xml)."
+msgstr ""
+
+#: src/cli.rs
+msgid "uca.xml to use with --uca (default: ~/.config/Thunar/uca.xml)."
+msgstr ""
+
+#: src/cli.rs
+msgid "Executable written into the actions (default: this program)."
+msgstr ""
+
+#: src/cli.rs
+msgid "Usage:"
+msgstr ""
+
+#: src/cli.rs
+msgid "Batch image tools for Xfce Thunar"
+msgstr ""
+
+#: src/cli.rs
+msgid "Options:"
+msgstr ""
+
+#: src/cli.rs
+msgid "Arguments:"
+msgstr ""
+
+#: src/cli.rs
+msgid "Image files, folders or file:// URLs."
+msgstr ""
+
+#: src/main.rs
+msgid "Invalid operation"
+msgstr ""
+
+#: src/main.rs
+msgid "Choose exactly one operation: --resize, --rotate-left, --rotate-right or --convert."
+msgstr ""
+
+#: src/main.rs
+msgid "No images selected"
+msgstr ""
+
+#: src/main.rs
+msgid "No valid local image files or folders were provided."
+msgstr ""
+
+#: src/plan.rs
+msgid "By width (height automatic)"
+msgstr ""
+
+#: src/plan.rs
+msgid "By height (width automatic)"
+msgstr ""
+
+#: src/plan.rs
+msgid "Fit inside width × height"
+msgstr ""
+
+#: src/plan.rs
+msgid "JPEG Orientation metadata is malformed or unsupported; lossless rotation was skipped and the image was re-encoded with ImageMagick."
+msgstr ""
+
+#: src/plan.rs
+msgid "JPEG EXIF and XMP Orientation metadata disagree; lossless rotation was skipped and the image was re-encoded with ImageMagick."
+msgstr ""
+
+#: src/plan.rs
+msgid "Lossless JPEG rotation was not possible; the image was re-encoded with ImageMagick."
+msgstr ""
+
+#: src/plan.rs
+msgid "Lossless JPEG orientation update was not possible; the image was re-encoded with ImageMagick."
+msgstr ""
+
+#: src/runner.rs
+msgid "Could not read JPEG data."
+msgstr ""
+
+#: src/runner.rs
+msgid "JPEG EXIF Orientation could not be updated losslessly."
+msgstr ""
+
+#: src/runner.rs
+msgid "Could not write temporary JPEG data."
+msgstr ""
+
+#: src/runner.rs
+msgid "Could not start ImageMagick."
+msgstr ""
+
+#: src/runner.rs
+msgid "ImageMagick failed."
+msgstr ""
+
+#: src/runner.rs src/ui/dialog.rs
+#, qt-format
+msgid "%1: %2"
+msgstr ""
+
+#: src/runner.rs
+msgid "The image processor reported success but did not create the output file."
+msgstr ""
+
+#: src/runner.rs
+msgid "Could not preserve existing file permissions."
+msgstr ""
+
+#: src/runner.rs
+#, qt-format
+msgid "Could not preserve existing file metadata: %1"
+msgstr ""
+
+#: src/runner.rs
+#, qt-format
+msgid "Could not atomically replace the output file: %1"
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Image Tools"
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize Images..."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate Left 90°"
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate Right 90°"
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert Images..."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize Images in Folder..."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert Images in Folder..."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize the selected images."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate the selected images 90° counter-clockwise."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate the selected images 90° clockwise."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert the selected images to another format."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize every image in the folder."
+msgstr ""
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert every image in the folder to another format."
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "... and %n more"
+msgid_plural "... and %n more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Auto"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid " px"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Resize Images"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Rotate Images Left"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Rotate Images Right"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Convert Images"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Folder: %1"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n folder selected"
+msgid_plural "%n folders selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n image selected"
+msgid_plural "%n images selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Include subfolders"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "With a separate output folder, the subfolder structure is recreated there."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Source"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Use original base name (no suffix)"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Overwrite original files"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Original files will be replaced."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Filename suffix:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Same folder as source"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Choose an output folder"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Browse..."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Output folder:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Output"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Number of image-processing jobs allowed to run at the same time."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Parallel jobs:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Processing"
+msgstr ""
+
+#: src/ui/dialog.rs src/ui/message.rs src/ui/progress.rs
+msgid "Cancel"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Process"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Do not enlarge smaller images"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Resize mode:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Width:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Height:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Resize"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "90° counter-clockwise"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "90° clockwise"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Rotate each selected image %1."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "JPEG files with non-normal EXIF Orientation are rotated losslessly by updating metadata when XMP Orientation is absent or matches EXIF. For other JPEG files, jpegtran was not found, so ImageMagick will re-encode them."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "JPEG files with non-normal EXIF Orientation are rotated losslessly by updating metadata when XMP Orientation is absent or matches EXIF. Other JPEG files use jpegtran when possible and fall back to ImageMagick only when necessary."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Rotation"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Quality:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Remove EXIF and other metadata"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Format:"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Removing metadata also removes embedded ICC color profiles."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Conversion"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Height is calculated automatically for each image so its aspect ratio is preserved."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Width is calculated automatically for each image so its aspect ratio is preserved."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Each image is fitted inside this box while preserving its aspect ratio."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Choose Output Folder"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "ImageMagick not found"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid ""
+"The 'magick' executable was not found in PATH.\n"
+"\n"
+"Install ImageMagick 7 and try again."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Missing suffix"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Choose a filename suffix or enable the no-suffix/overwrite option."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Invalid suffix"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "The filename suffix cannot contain '/'."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Invalid resize size"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Width and height used by the selected resize mode must be greater than zero."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Output folder required"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Choose an output folder or enable 'Same folder as source'."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Invalid output folder"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "The selected output folder does not exist."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Output folder is not writable"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "You do not have permission to write to the selected output folder."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Output format unavailable"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"ImageMagick cannot write the following output format(s) on this system:\n"
+"\n"
+"%1\n"
+"\n"
+"Install the required encoder/delegate or choose a different output format."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Dangling output symbolic link"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"An output path is a symbolic link whose target does not exist:\n"
+"\n"
+"%1\n"
+"\n"
+"Choose a different filename or output folder before continuing."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Duplicate output names"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Two or more selected images would create the same output filename:\n"
+"\n"
+"%1\n"
+"\n"
+"Change the filename suffix or choose a different output folder."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Output conflicts with selected source"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"An output path would replace another selected source image:\n"
+"\n"
+"%1\n"
+"\n"
+"Change the filename suffix or output folder."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Hard-linked output files"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"%n output file has multiple hard links. Atomic replacement changes only the selected path; other hard links will keep the previous file content.\n"
+"\n"
+"Continue?"
+msgid_plural ""
+"%n output files have multiple hard links. Atomic replacement changes only the selected paths; other hard links will keep the previous file content.\n"
+"\n"
+"Continue?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Overwrite source images?"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n source image will be overwritten. This cannot be undone by this application."
+msgid_plural "%n source images will be overwritten. This cannot be undone by this application."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Existing output files"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n output file already exists and will be replaced."
+msgid_plural "%n output files already exist and will be replaced."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Resizing images..."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Rotating images..."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Converting images..."
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Could not create output folder"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "No images found"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "The selected folders contain no supported images."
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Found %n image."
+msgid_plural "Found %n images."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n file was skipped because it is the output of another image in this batch."
+msgid_plural "%n files were skipped because they are the output of other images in this batch."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n folder could not be read and was skipped."
+msgid_plural "%n folders could not be read and were skipped."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Process images in folder?"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Processing was canceled.\n"
+"\n"
+"Successful: %1\n"
+"Failed: %2\n"
+"Canceled or not processed: %3"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Canceled"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Processed %n image successfully."
+msgid_plural "Processed %n images successfully."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Done"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n warning was reported."
+msgid_plural "%n warnings were reported."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/dialog.rs
+msgid "Completed with warnings"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Successful: %1\n"
+"Failed: %2\n"
+"Warnings: %3"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid "Completed with errors"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Errors:\n"
+"%1"
+msgstr ""
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Warnings:\n"
+"%1"
+msgstr ""
+
+#: src/ui/dialog.rs
+msgid ""
+"\n"
+"\n"
+"[additional details omitted]"
+msgstr ""
+
+#: src/ui/message.rs
+msgid "Details"
+msgstr ""
+
+#: src/ui/message.rs
+msgid "OK"
+msgstr ""
+
+#: src/ui/mod.rs src/ui/progress.rs
+msgid "Thunar Image Converter"
+msgstr ""
+
+#: src/ui/progress.rs
+#, qt-format
+msgid ""
+"%1\n"
+"Completed %2 of %3\n"
+"Running jobs: %4"
+msgstr ""
+
+#: src/ui/progress.rs
+msgid "Canceling running jobs..."
+msgstr ""

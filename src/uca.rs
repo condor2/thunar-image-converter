@@ -20,10 +20,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use regex::Regex;
 
+use crate::i18n::{self, tr_in};
+
 pub const MARKER: &str = "Thunar Image Converter managed action";
 const XML_DECLARATION: &str = r#"<?xml version="1.0" encoding="UTF-8"?>"#;
-const SUPPORTED_EXTENSIONS: [&str; 13] =
-    ["jpg", "jpeg", "jpe", "jfif", "png", "webp", "avif", "tif", "tiff", "bmp", "gif", "heic", "heif"];
 const BACKUPS_TO_KEEP: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,7 +85,7 @@ fn io_error(path: &Path, err: io::Error) -> UcaError {
 }
 
 pub fn patterns() -> String {
-    SUPPORTED_EXTENSIONS
+    crate::fsutil::IMAGE_EXTENSIONS
         .iter()
         .flat_map(|ext| [format!("*.{ext}"), format!("*.{}", ext.to_uppercase())])
         .collect::<Vec<_>>()
@@ -291,57 +291,34 @@ pub struct Labels {
     pub rotate_left: &'static str,
     pub rotate_right: &'static str,
     pub convert: &'static str,
+    pub resize_folder: &'static str,
+    pub convert_folder: &'static str,
     pub resize_desc: &'static str,
     pub rotate_left_desc: &'static str,
     pub rotate_right_desc: &'static str,
     pub convert_desc: &'static str,
+    pub resize_folder_desc: &'static str,
+    pub convert_folder_desc: &'static str,
 }
 
-/// Menu labels in the desktop language (`LC_ALL`, `LC_MESSAGES`, `LANG`).
+/// Menu labels in the desktop language (`LC_ALL`, `LC_MESSAGES`, `LANG`),
+/// taken from the same `po/*.po` catalogs as the interface.
 pub fn labels(var: impl Fn(&str) -> Option<String>) -> Labels {
-    let lang = ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|name| var(name))
-        .find(|value| !value.is_empty())
-        .unwrap_or_default()
-        .to_lowercase();
-    if lang.starts_with("fr") {
-        return Labels {
-            submenu: "Outils image",
-            resize: "Redimensionner les images...",
-            rotate_left: "Pivoter à gauche de 90°",
-            rotate_right: "Pivoter à droite de 90°",
-            convert: "Convertir les images…",
-            resize_desc: "Redimensionne les images sélectionnées.",
-            rotate_left_desc: "Fait pivoter les images sélectionnées de 90° dans le sens antihoraire.",
-            rotate_right_desc: "Fait pivoter les images sélectionnées de 90° dans le sens horaire.",
-            convert_desc: "Convertit les images sélectionnées dans un autre format.",
-        };
-    }
-    if lang.starts_with("ro") {
-        Labels {
-            submenu: "Instrumente imagini",
-            resize: "Redimensionează imaginile...",
-            rotate_left: "Rotește la stânga 90°",
-            rotate_right: "Rotește la dreapta 90°",
-            convert: "Convertește imaginile...",
-            resize_desc: "Redimensionează imaginile selectate.",
-            rotate_left_desc: "Rotește imaginile selectate cu 90° la stânga.",
-            rotate_right_desc: "Rotește imaginile selectate cu 90° la dreapta.",
-            convert_desc: "Convertește imaginile selectate în alt format.",
-        }
-    } else {
-        Labels {
-            submenu: "Image Tools",
-            resize: "Resize Images...",
-            rotate_left: "Rotate Left 90°",
-            rotate_right: "Rotate Right 90°",
-            convert: "Convert Images...",
-            resize_desc: "Resize the selected images.",
-            rotate_left_desc: "Rotate the selected images 90° counter-clockwise.",
-            rotate_right_desc: "Rotate the selected images 90° clockwise.",
-            convert_desc: "Convert the selected images to another format.",
-        }
+    let catalog = i18n::resolve_language(var, false, &i18n::available_languages()).and_then(i18n::catalog);
+    Labels {
+        submenu: tr_in(catalog, "Image Tools"),
+        resize: tr_in(catalog, "Resize Images..."),
+        rotate_left: tr_in(catalog, "Rotate Left 90°"),
+        rotate_right: tr_in(catalog, "Rotate Right 90°"),
+        convert: tr_in(catalog, "Convert Images..."),
+        resize_folder: tr_in(catalog, "Resize Images in Folder..."),
+        convert_folder: tr_in(catalog, "Convert Images in Folder..."),
+        resize_desc: tr_in(catalog, "Resize the selected images."),
+        rotate_left_desc: tr_in(catalog, "Rotate the selected images 90° counter-clockwise."),
+        rotate_right_desc: tr_in(catalog, "Rotate the selected images 90° clockwise."),
+        convert_desc: tr_in(catalog, "Convert the selected images to another format."),
+        resize_folder_desc: tr_in(catalog, "Resize every image in the folder."),
+        convert_folder_desc: tr_in(catalog, "Convert every image in the folder to another format."),
     }
 }
 
@@ -378,6 +355,8 @@ pub struct ActionSpec<'a> {
     pub submenu: &'a str,
     pub command: String,
     pub description: &'a str,
+    /// Shown for folders (and the folder background) instead of images.
+    pub folders: bool,
 }
 
 pub fn action_xml(spec: &ActionSpec<'_>) -> String {
@@ -385,29 +364,32 @@ pub fn action_xml(spec: &ActionSpec<'_>) -> String {
         "<action>\n  <icon>{icon}</icon>\n  <name>{name}</name>\n  <submenu>{submenu}</submenu>\n  \
          <unique-id>{uid}</unique-id>\n  <command>{command}</command>\n  \
          <description>{MARKER}: {description}</description>\n  <range>*</range>\n  \
-         <patterns>{patterns}</patterns>\n  <startup-notify/>\n  <image-files/>\n</action>",
+         <patterns>{patterns}</patterns>\n  <startup-notify/>\n  {target}\n</action>",
         icon = escape(spec.icon),
         name = escape(spec.name),
         submenu = escape(spec.submenu),
         uid = escape(&spec.unique_id),
         command = escape(&spec.command),
         description = escape(spec.description),
-        patterns = escape(&patterns()),
+        patterns = if spec.folders { "*".to_owned() } else { escape(&patterns()) },
+        target = if spec.folders { "<directories/>" } else { "<image-files/>" },
     )
 }
 
-/// Builds the four managed actions.
+/// Builds the managed actions: four for selected images, two for folders.
 pub fn managed_action_blocks(binary: &str, base_id: u128, labels: &Labels) -> Vec<String> {
     let specs = [
-        ("transform-scale", labels.resize, "--resize", labels.resize_desc),
-        ("object-rotate-left", labels.rotate_left, "--rotate-left", labels.rotate_left_desc),
-        ("object-rotate-right", labels.rotate_right, "--rotate-right", labels.rotate_right_desc),
-        ("image-x-generic", labels.convert, "--convert", labels.convert_desc),
+        ("transform-scale", labels.resize, "--resize", labels.resize_desc, false),
+        ("object-rotate-left", labels.rotate_left, "--rotate-left", labels.rotate_left_desc, false),
+        ("object-rotate-right", labels.rotate_right, "--rotate-right", labels.rotate_right_desc, false),
+        ("image-x-generic", labels.convert, "--convert", labels.convert_desc, false),
+        ("transform-scale", labels.resize_folder, "--resize", labels.resize_folder_desc, true),
+        ("image-x-generic", labels.convert_folder, "--convert", labels.convert_folder_desc, true),
     ];
     specs
         .iter()
         .enumerate()
-        .map(|(index, (icon, name, flag, description))| {
+        .map(|(index, (icon, name, flag, description, folders))| {
             action_xml(&ActionSpec {
                 unique_id: format!("tic-{base_id}-{}", index + 1),
                 icon,
@@ -415,6 +397,7 @@ pub fn managed_action_blocks(binary: &str, base_id: u128, labels: &Labels) -> Ve
                 submenu: labels.submenu,
                 command: format!("{} {flag} %F", shell_quote(binary)),
                 description,
+                folders: *folders,
             })
         })
         .collect()
@@ -471,7 +454,7 @@ fn install_actions(path: &Path, binary: &str) -> Result<(), UcaError> {
     let saved = backup(path).map_err(|e| io_error(path, e))?;
     atomic_write(path, &candidate).map_err(|e| io_error(path, e))?;
 
-    println!("Installed 4 Thunar custom actions in {}", path.display());
+    println!("Installed {} Thunar custom actions in {}", blocks.len(), path.display());
     if removed > 0 {
         println!("Replaced {removed} previous Thunar Image Converter action(s).");
     }
@@ -628,19 +611,21 @@ mod tests {
         let blocks = managed_action_blocks("/usr/local/bin/thunar-image-converter", 42, &english());
         let installed = compose_document(LEGACY, &blocks).unwrap();
         validate_xml(&installed, Path::new("x")).unwrap();
-        assert_eq!(installed.matches("<unique-id>tic-42-").count(), 4);
+        assert_eq!(installed.matches("<unique-id>tic-42-").count(), 6);
+        assert_eq!(installed.matches("<image-files/>").count(), 4);
+        assert_eq!(installed.matches("<directories/>").count(), 3, "two folder actions plus the unrelated one");
         assert!(installed.contains("Open Terminal Here"));
         assert!(installed.contains("tic-commented"), "comments are preserved");
         assert!(installed.contains("<command>/usr/local/bin/thunar-image-converter --rotate-left %F</command>"));
 
         let (removed_text, removed) = remove_managed_actions(&installed).unwrap();
-        assert_eq!(removed, 4);
+        assert_eq!(removed, 6);
         let cleaned = compose_document(&removed_text, &[]).unwrap();
         assert_eq!(cleaned, normalize_xml_declaration(LEGACY));
 
         // Reinstall is idempotent in the number of managed actions.
         let (again, removed_again) = remove_managed_actions(&compose_document(&installed, &blocks).unwrap()).unwrap();
-        assert_eq!(removed_again, 8);
+        assert_eq!(removed_again, 12);
         assert!(!again.contains("tic-42-"));
     }
 
@@ -667,8 +652,11 @@ mod tests {
         assert_eq!(shell_quote("/home/a b/x"), "'/home/a b/x'");
         let ro = labels(|name| (name == "LANG").then(|| "ro_RO.UTF-8".to_owned()));
         assert_eq!(ro.submenu, "Instrumente imagini");
+        assert_eq!(ro.convert_folder, "Convertește imaginile din folder...");
         let fr = labels(|name| (name == "LANG").then(|| "fr_BE.UTF-8".to_owned()));
         assert_eq!(fr.submenu, "Outils image");
+        assert_eq!(fr.resize, "Redimensionner les images...");
+        assert_eq!(english().submenu, "Image Tools");
         assert!(patterns().starts_with("*.jpg;*.JPG;*.jpeg;*.JPEG"));
     }
 
@@ -678,9 +666,10 @@ mod tests {
         let file = dir.join("Thunar").join("uca.xml");
         assert!(install_actions(&file, "/usr/bin/tic").is_ok());
         let first = fs::read_to_string(&file).unwrap();
-        assert_eq!(first.matches("<action>").count(), 4);
+        assert_eq!(first.matches("<action>").count(), 6);
+        assert!(first.contains("<name>Convert Images in Folder...</name>"));
         assert!(install_actions(&file, "/usr/bin/tic").is_ok());
-        assert_eq!(fs::read_to_string(&file).unwrap().matches("<action>").count(), 4);
+        assert_eq!(fs::read_to_string(&file).unwrap().matches("<action>").count(), 6);
         assert!(remove_actions(&file).is_ok());
         assert_eq!(fs::read_to_string(&file).unwrap().matches("<action>").count(), 0);
         let backups = fs::read_dir(file.parent().unwrap())

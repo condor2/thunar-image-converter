@@ -54,6 +54,35 @@ pub fn identity_path(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| absolute_path(path))
 }
 
+/// [`identity_path`] for many files: each parent directory is resolved
+/// once, so a file costs a single `lstat` instead of one per path component.
+#[derive(Default)]
+pub struct IdentityCache {
+    directories: std::collections::HashMap<PathBuf, Option<PathBuf>>,
+}
+
+impl IdentityCache {
+    pub fn identity(&mut self, path: &Path) -> PathBuf {
+        let path = absolute_path(path);
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+            return identity_path(&path);
+        };
+        match fs::symlink_metadata(&path) {
+            // Missing: identity_path() falls back to the absolute path.
+            Err(_) => path,
+            Ok(meta) if meta.file_type().is_symlink() => identity_path(&path),
+            Ok(_) => {
+                let canonical_parent =
+                    self.directories.entry(parent.to_path_buf()).or_insert_with(|| fs::canonicalize(parent).ok());
+                match canonical_parent {
+                    Some(directory) => directory.join(name),
+                    None => identity_path(&path),
+                }
+            }
+        }
+    }
+}
+
 pub fn is_symlink(path: &Path) -> bool {
     fs::symlink_metadata(path).map(|m| m.file_type().is_symlink()).unwrap_or(false)
 }
@@ -202,7 +231,8 @@ pub fn sniff_image_bytes(data: &[u8]) -> Option<&'static str> {
         let box_size = u32::from_be_bytes([data[0], data[1], data[2], data[3]]) as usize;
         let end = box_size.clamp(12, data.len());
         let major = &data[8..12];
-        let compatible: Vec<&[u8]> = data.get(16..end).unwrap_or(&[]).chunks_exact(4).collect();
+        let compatible: Vec<&[u8]> =
+            data.get(16..end).unwrap_or(&[]).as_chunks::<4>().0.iter().map(|c| &c[..]).collect();
         let has = |brand: &[u8]| major == brand || compatible.contains(&brand);
         if has(b"avif") || has(b"avis") {
             return Some("avif");
@@ -309,19 +339,44 @@ pub fn strerror(err: &io::Error) -> String {
 
 /// Removes duplicates while preserving the first occurrence order
 /// (`QStringList::removeDuplicates`).
-pub fn dedup_preserving_order<T: PartialEq + Clone>(items: &[T]) -> Vec<T> {
-    let mut out: Vec<T> = Vec::with_capacity(items.len());
-    for item in items {
-        if !out.contains(item) {
-            out.push(item.clone());
-        }
-    }
-    out
+/// Linear time, so it stays fast for batches with tens of thousands of files.
+pub fn dedup_preserving_order<T: Eq + std::hash::Hash + Clone>(items: &[T]) -> Vec<T> {
+    let mut seen: std::collections::HashSet<&T> = std::collections::HashSet::with_capacity(items.len());
+    items.iter().filter(|item| seen.insert(*item)).cloned().collect()
+}
+
+/// File extensions (lowercase) handled by the Thunar actions and by folder
+/// scanning.
+pub const IMAGE_EXTENSIONS: [&str; 13] =
+    ["jpg", "jpeg", "jpe", "jfif", "png", "webp", "avif", "tif", "tiff", "bmp", "gif", "heic", "heif"];
+
+/// Whether the file name has one of [`IMAGE_EXTENSIONS`] (any letter case).
+pub fn has_image_extension(path: &Path) -> bool {
+    let extension = suffix_of(path);
+    let Some(extension) = extension.to_str() else {
+        return false;
+    };
+    IMAGE_EXTENSIONS.iter().any(|known| known.eq_ignore_ascii_case(extension))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_cache_matches_identity_path() {
+        let dir = std::env::temp_dir().join(format!("tic-identity-{}", random_uuid()));
+        fs::create_dir_all(dir.join("real")).unwrap();
+        std::os::unix::fs::symlink(dir.join("real"), dir.join("linked")).unwrap();
+        fs::write(dir.join("real/a.jpg"), b"x").unwrap();
+        std::os::unix::fs::symlink(dir.join("real/a.jpg"), dir.join("real/b.jpg")).unwrap();
+        let mut cache = IdentityCache::default();
+        for name in ["real/a.jpg", "linked/a.jpg", "real/b.jpg", "linked/b.jpg", "real/missing.jpg"] {
+            let path = dir.join(name);
+            assert_eq!(cache.identity(&path), identity_path(&path), "{name}");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn clean_path_matches_qdir() {

@@ -41,11 +41,11 @@ fn run() -> i32 {
             tr("Choose exactly one operation: --resize, --rotate-left, --rotate-right or --convert."),
         ),
         Ok(Command::Gui { mode: Some(mode), arguments }) => {
-            let files = cli::local_files(&arguments);
-            if files.is_empty() {
-                ui::run_error(tr("No images selected"), tr("No valid local image files were provided."))
+            let inputs = cli::local_inputs(&arguments);
+            if inputs.is_empty() {
+                ui::run_error(tr("No images selected"), tr("No valid local image files or folders were provided."))
             } else {
-                ui::run_dialog(mode, files)
+                ui::run_dialog(mode, inputs)
             }
         }
     }

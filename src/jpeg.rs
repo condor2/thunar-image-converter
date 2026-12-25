@@ -300,24 +300,71 @@ pub fn inspect(data: &[u8]) -> OrientationInfo {
     OrientationInfo { exif: parsed.orientation, xmp: parsed.xmp_orientation }
 }
 
-/// Inspects a JPEG file. Reads a 256 KiB prefix first and the remainder only
-/// when the marker chain before Start of Scan does not fit into it.
-pub fn inspect_file(path: &Path) -> OrientationInfo {
-    let Ok(file) = File::open(path) else {
-        return OrientationInfo { exif: -1, xmp: 0 };
-    };
+/// Pixel dimensions `(width, height)` of a baseline, extended or progressive
+/// Huffman JPEG, as stored (before EXIF orientation). Other frame types
+/// (lossless, hierarchical, arithmetic) and DNL-defined heights return None.
+pub fn frame_size(data: &[u8]) -> Option<(u32, u32)> {
+    if data.len() < 4 || data[0] != 0xFF || data[1] != 0xD8 {
+        return None;
+    }
+    let mut position = 2usize;
+    loop {
+        if *data.get(position)? != 0xFF {
+            return None;
+        }
+        while data.get(position) == Some(&0xFF) {
+            position += 1;
+        }
+        let marker = *data.get(position)?;
+        position += 1;
+        if marker == 0xDA || marker == 0xD9 {
+            return None;
+        }
+        if is_standalone_marker(marker) {
+            continue;
+        }
+        let length = (usize::from(*data.get(position)?) << 8) | usize::from(*data.get(position + 1)?);
+        if length < 2 {
+            return None;
+        }
+        if (0xC0..=0xC2).contains(&marker) {
+            // Length (2), precision (1), height (2), width (2).
+            let frame = data.get(position + 2..position + 7)?;
+            let height = (u32::from(frame[1]) << 8) | u32::from(frame[2]);
+            let width = (u32::from(frame[3]) << 8) | u32::from(frame[4]);
+            return (width > 0 && height > 0).then_some((width, height));
+        }
+        if (0xC3..=0xCF).contains(&marker) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
+            return None;
+        }
+        position += length;
+    }
+}
+
+/// Reads a 256 KiB prefix first and the remainder only when the marker
+/// chain before Start of Scan does not fit into it.
+fn read_header_bytes(path: &Path) -> Option<Vec<u8>> {
+    let file = File::open(path).ok()?;
     let mut data = Vec::new();
     let mut reader = file.take(HEADER_PROBE_SIZE);
-    if reader.read_to_end(&mut data).is_err() {
-        return OrientationInfo { exif: -1, xmp: 0 };
-    }
+    reader.read_to_end(&mut data).ok()?;
     if header_coverage(&data) == HeaderCoverage::NeedMore {
-        let mut file = reader.into_inner();
-        if file.read_to_end(&mut data).is_err() {
-            return OrientationInfo { exif: -1, xmp: 0 };
-        }
+        reader.into_inner().read_to_end(&mut data).ok()?;
     }
-    inspect(&data)
+    Some(data)
+}
+
+/// Inspects a JPEG file's orientation metadata.
+pub fn inspect_file(path: &Path) -> OrientationInfo {
+    read_header_bytes(path).map(|data| inspect(&data)).unwrap_or(OrientationInfo { exif: -1, xmp: 0 })
+}
+
+/// Orientation metadata and stored frame size of a JPEG file; None for
+/// anything that is not a JPEG whose size could be read.
+pub fn inspect_file_with_size(path: &Path) -> Option<(OrientationInfo, (u32, u32))> {
+    let data = read_header_bytes(path)?;
+    let size = frame_size(&data)?;
+    Some((inspect(&data), size))
 }
 
 const ROTATE_CW: [i32; 9] = [0, 6, 7, 8, 5, 2, 3, 4, 1];
@@ -395,6 +442,21 @@ pub(crate) mod tests {
         }
         out.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x02, 0x12, 0x34, 0xFF, 0xD9]);
         out
+    }
+
+    #[test]
+    fn frame_sizes() {
+        let with_frame = |marker: u8| {
+            let mut data = synthetic_jpeg(Some((6, true)), None);
+            let sof = [0xFF, marker, 0x00, 0x0B, 0x08, 0x17, 0x70, 0x1F, 0x40, 0x01, 0x01, 0x11, 0x00];
+            data.splice(data.len() - 8..data.len() - 8, sof);
+            data
+        };
+        assert_eq!(frame_size(&with_frame(0xC0)), Some((8000, 6000)));
+        assert_eq!(frame_size(&with_frame(0xC2)), Some((8000, 6000)));
+        assert_eq!(frame_size(&with_frame(0xC3)), None, "lossless frames are not scaled");
+        assert_eq!(frame_size(&synthetic_jpeg(None, None)), None);
+        assert_eq!(frame_size(b"\x89PNG\r\n\x1a\n"), None);
     }
 
     #[test]

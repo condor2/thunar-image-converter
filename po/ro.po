@@ -1,0 +1,795 @@
+# Romanian translation of Thunar Image Converter.
+msgid ""
+msgstr ""
+"Project-Id-Version: thunar-image-converter\n"
+"PO-Revision-Date: 2026-12-25 00:00+0000\n"
+"Last-Translator: condor2\n"
+"Language-Team: Romanian\n"
+"Language: ro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n"
+
+#: src/cli.rs
+#, qt-format
+msgid "Missing value after '%1'."
+msgstr "Lipsește valoarea după „%1”."
+
+#: src/cli.rs
+#, qt-format
+msgid "Invalid --uca action '%1'. Use check, install or remove."
+msgstr "Acțiune --uca nevalidă „%1”. Folosește check, install sau remove."
+
+#: src/cli.rs
+#, qt-format
+msgid "Unknown option '%1'."
+msgstr "Opțiune necunoscută „%1”."
+
+#: src/cli.rs
+msgid "--uca cannot be combined with image operations or files."
+msgstr "--uca nu poate fi combinat cu operații pe imagini sau fișiere."
+
+#: src/cli.rs
+msgid "Displays help on commandline options."
+msgstr "Afișează ajutorul pentru opțiunile din linia de comandă."
+
+#: src/cli.rs
+msgid "Displays version information."
+msgstr "Afișează informațiile despre versiune."
+
+#: src/cli.rs
+msgid "Open the resize dialog."
+msgstr "Deschide dialogul pentru redimensionare."
+
+#: src/cli.rs
+msgid "Rotate images 90 degrees counter-clockwise."
+msgstr "Rotește imaginile cu 90 de grade în sens invers acelor de ceasornic."
+
+#: src/cli.rs
+msgid "Rotate images 90 degrees clockwise."
+msgstr "Rotește imaginile cu 90 de grade în sensul acelor de ceasornic."
+
+#: src/cli.rs
+msgid "Open the format conversion dialog."
+msgstr "Deschide dialogul pentru conversia formatului."
+
+#: src/cli.rs
+msgid "Manage this application's Thunar Custom Actions (uca.xml)."
+msgstr "Gestionează acțiunile personalizate Thunar ale aplicației (uca.xml)."
+
+#: src/cli.rs
+msgid "uca.xml to use with --uca (default: ~/.config/Thunar/uca.xml)."
+msgstr "Fișierul uca.xml folosit cu --uca (implicit: ~/.config/Thunar/uca.xml)."
+
+#: src/cli.rs
+msgid "Executable written into the actions (default: this program)."
+msgstr "Executabilul scris în acțiuni (implicit: acest program)."
+
+#: src/cli.rs
+msgid "Usage:"
+msgstr "Utilizare:"
+
+#: src/cli.rs
+msgid "Batch image tools for Xfce Thunar"
+msgstr "Instrumente pentru procesarea în lot a imaginilor în Xfce Thunar"
+
+#: src/cli.rs
+msgid "Options:"
+msgstr "Opțiuni:"
+
+#: src/cli.rs
+msgid "Arguments:"
+msgstr "Argumente:"
+
+#: src/cli.rs
+msgid "Image files, folders or file:// URLs."
+msgstr "Fișiere imagine, foldere sau URL-uri file://."
+
+#: src/main.rs
+msgid "Invalid operation"
+msgstr "Operație nevalidă"
+
+#: src/main.rs
+msgid "Choose exactly one operation: --resize, --rotate-left, --rotate-right or --convert."
+msgstr "Alege exact o operație: --resize, --rotate-left, --rotate-right sau --convert."
+
+#: src/main.rs
+msgid "No images selected"
+msgstr "Nu sunt selectate imagini"
+
+#: src/main.rs
+msgid "No valid local image files or folders were provided."
+msgstr "Nu au fost furnizate fișiere imagine sau foldere locale valide."
+
+#: src/plan.rs
+msgid "By width (height automatic)"
+msgstr "După lățime (înălțime automată)"
+
+#: src/plan.rs
+msgid "By height (width automatic)"
+msgstr "După înălțime (lățime automată)"
+
+#: src/plan.rs
+msgid "Fit inside width × height"
+msgstr "Încadrare în lățime × înălțime"
+
+#: src/plan.rs
+msgid "JPEG Orientation metadata is malformed or unsupported; lossless rotation was skipped and the image was re-encoded with ImageMagick."
+msgstr "Metadatele JPEG Orientation sunt invalide sau nesuportate; rotirea fără pierderi a fost omisă, iar imaginea a fost recodificată cu ImageMagick."
+
+#: src/plan.rs
+msgid "JPEG EXIF and XMP Orientation metadata disagree; lossless rotation was skipped and the image was re-encoded with ImageMagick."
+msgstr "Metadatele JPEG EXIF și XMP Orientation nu concordă; rotirea fără pierderi a fost omisă, iar imaginea a fost recodificată cu ImageMagick."
+
+#: src/plan.rs
+msgid "Lossless JPEG rotation was not possible; the image was re-encoded with ImageMagick."
+msgstr "Rotirea JPEG fără pierderi nu a fost posibilă; imaginea a fost recodificată cu ImageMagick."
+
+#: src/plan.rs
+msgid "Lossless JPEG orientation update was not possible; the image was re-encoded with ImageMagick."
+msgstr "Actualizarea fără pierderi a orientării JPEG nu a fost posibilă; imaginea a fost recodificată cu ImageMagick."
+
+#: src/runner.rs
+msgid "Could not read JPEG data."
+msgstr "Datele JPEG nu au putut fi citite."
+
+#: src/runner.rs
+msgid "JPEG EXIF Orientation could not be updated losslessly."
+msgstr "Orientarea EXIF JPEG nu a putut fi actualizată fără pierderi."
+
+#: src/runner.rs
+msgid "Could not write temporary JPEG data."
+msgstr "Datele JPEG temporare nu au putut fi scrise."
+
+#: src/runner.rs
+msgid "Could not start ImageMagick."
+msgstr "ImageMagick nu a putut fi pornit."
+
+#: src/runner.rs
+msgid "ImageMagick failed."
+msgstr "ImageMagick a eșuat."
+
+#: src/runner.rs src/ui/dialog.rs
+#, qt-format
+msgid "%1: %2"
+msgstr "%1: %2"
+
+#: src/runner.rs
+msgid "The image processor reported success but did not create the output file."
+msgstr "Procesorul de imagini a raportat succes, dar nu a creat fișierul de ieșire."
+
+#: src/runner.rs
+msgid "Could not preserve existing file permissions."
+msgstr "Nu s-au putut păstra permisiunile fișierului existent."
+
+#: src/runner.rs
+#, qt-format
+msgid "Could not preserve existing file metadata: %1"
+msgstr "Nu s-au putut păstra metadatele fișierului existent: %1"
+
+#: src/runner.rs
+#, qt-format
+msgid "Could not atomically replace the output file: %1"
+msgstr "Fișierul de ieșire nu a putut fi înlocuit atomic: %1"
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Image Tools"
+msgstr "Instrumente imagini"
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize Images..."
+msgstr "Redimensionează imaginile..."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate Left 90°"
+msgstr "Rotește la stânga 90°"
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate Right 90°"
+msgstr "Rotește la dreapta 90°"
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert Images..."
+msgstr "Convertește imaginile..."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize Images in Folder..."
+msgstr "Redimensionează imaginile din folder..."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert Images in Folder..."
+msgstr "Convertește imaginile din folder..."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize the selected images."
+msgstr "Redimensionează imaginile selectate."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate the selected images 90° counter-clockwise."
+msgstr "Rotește imaginile selectate cu 90° la stânga."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Rotate the selected images 90° clockwise."
+msgstr "Rotește imaginile selectate cu 90° la dreapta."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert the selected images to another format."
+msgstr "Convertește imaginile selectate în alt format."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Resize every image in the folder."
+msgstr "Redimensionează toate imaginile din folder."
+
+#. Thunar context menu (written into uca.xml at install time)
+#: src/uca.rs
+msgid "Convert every image in the folder to another format."
+msgstr "Convertește toate imaginile din folder în alt format."
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "... and %n more"
+msgid_plural "... and %n more"
+msgstr[0] "... și încă %n"
+msgstr[1] "... și încă %n"
+msgstr[2] "... și încă %n"
+
+#: src/ui/dialog.rs
+msgid "Auto"
+msgstr "Automat"
+
+#: src/ui/dialog.rs
+msgid " px"
+msgstr " px"
+
+#: src/ui/dialog.rs
+msgid "Resize Images"
+msgstr "Redimensionează imaginile"
+
+#: src/ui/dialog.rs
+msgid "Rotate Images Left"
+msgstr "Rotește imaginile la stânga"
+
+#: src/ui/dialog.rs
+msgid "Rotate Images Right"
+msgstr "Rotește imaginile la dreapta"
+
+#: src/ui/dialog.rs
+msgid "Convert Images"
+msgstr "Convertește imaginile"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Folder: %1"
+msgstr "Folder: %1"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n folder selected"
+msgid_plural "%n folders selected"
+msgstr[0] "%n folder selectat"
+msgstr[1] "%n foldere selectate"
+msgstr[2] "%n de foldere selectate"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n image selected"
+msgid_plural "%n images selected"
+msgstr[0] "%n imagine selectată"
+msgstr[1] "%n imagini selectate"
+msgstr[2] "%n de imagini selectate"
+
+#: src/ui/dialog.rs
+msgid "Include subfolders"
+msgstr "Include subfolderele"
+
+#: src/ui/dialog.rs
+msgid "With a separate output folder, the subfolder structure is recreated there."
+msgstr "Cu un folder de ieșire separat, structura subfolderelor este recreată acolo."
+
+#: src/ui/dialog.rs
+msgid "Source"
+msgstr "Sursă"
+
+#: src/ui/dialog.rs
+msgid "Use original base name (no suffix)"
+msgstr "Folosește numele original (fără sufix)"
+
+#: src/ui/dialog.rs
+msgid "Overwrite original files"
+msgstr "Suprascrie fișierele originale"
+
+#: src/ui/dialog.rs
+msgid "Original files will be replaced."
+msgstr "Fișierele originale vor fi înlocuite."
+
+#: src/ui/dialog.rs
+msgid "Filename suffix:"
+msgstr "Sufix nume fișier:"
+
+#: src/ui/dialog.rs
+msgid "Same folder as source"
+msgstr "Același folder ca sursa"
+
+#: src/ui/dialog.rs
+msgid "Choose an output folder"
+msgstr "Alege un folder de ieșire"
+
+#: src/ui/dialog.rs
+msgid "Browse..."
+msgstr "Răsfoiește..."
+
+#: src/ui/dialog.rs
+msgid "Output folder:"
+msgstr "Folder de ieșire:"
+
+#: src/ui/dialog.rs
+msgid "Output"
+msgstr "Ieșire"
+
+#: src/ui/dialog.rs
+msgid "Number of image-processing jobs allowed to run at the same time."
+msgstr "Numărul de joburi de procesare a imaginilor care pot rula simultan."
+
+#: src/ui/dialog.rs
+msgid "Parallel jobs:"
+msgstr "Joburi paralele:"
+
+#: src/ui/dialog.rs
+msgid "Processing"
+msgstr "Procesare"
+
+#: src/ui/dialog.rs src/ui/message.rs src/ui/progress.rs
+msgid "Cancel"
+msgstr "Anulează"
+
+#: src/ui/dialog.rs
+msgid "Process"
+msgstr "Procesează"
+
+#: src/ui/dialog.rs
+msgid "Do not enlarge smaller images"
+msgstr "Nu mări imaginile mai mici"
+
+#: src/ui/dialog.rs
+msgid "Resize mode:"
+msgstr "Mod de redimensionare:"
+
+#: src/ui/dialog.rs
+msgid "Width:"
+msgstr "Lățime:"
+
+#: src/ui/dialog.rs
+msgid "Height:"
+msgstr "Înălțime:"
+
+#: src/ui/dialog.rs
+msgid "Resize"
+msgstr "Redimensionare"
+
+#: src/ui/dialog.rs
+msgid "90° counter-clockwise"
+msgstr "90° în sens invers acelor de ceasornic"
+
+#: src/ui/dialog.rs
+msgid "90° clockwise"
+msgstr "90° în sensul acelor de ceasornic"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Rotate each selected image %1."
+msgstr "Rotește fiecare imagine selectată cu %1."
+
+#: src/ui/dialog.rs
+msgid "JPEG files with non-normal EXIF Orientation are rotated losslessly by updating metadata when XMP Orientation is absent or matches EXIF. For other JPEG files, jpegtran was not found, so ImageMagick will re-encode them."
+msgstr "Fișierele JPEG cu Orientation EXIF nenormal sunt rotite fără pierderi prin actualizarea metadatelor atunci când XMP Orientation lipsește sau corespunde cu EXIF. Pentru celelalte fișiere JPEG, jpegtran nu a fost găsit, astfel că ImageMagick le va recodifica."
+
+#: src/ui/dialog.rs
+msgid "JPEG files with non-normal EXIF Orientation are rotated losslessly by updating metadata when XMP Orientation is absent or matches EXIF. Other JPEG files use jpegtran when possible and fall back to ImageMagick only when necessary."
+msgstr "Fișierele JPEG cu Orientation EXIF nenormal sunt rotite fără pierderi prin actualizarea metadatelor atunci când XMP Orientation lipsește sau corespunde cu EXIF. Celelalte fișiere JPEG folosesc jpegtran când este posibil și trec la ImageMagick doar când este necesar."
+
+#: src/ui/dialog.rs
+msgid "Rotation"
+msgstr "Rotire"
+
+#: src/ui/dialog.rs
+msgid "Quality:"
+msgstr "Calitate:"
+
+#: src/ui/dialog.rs
+msgid "Remove EXIF and other metadata"
+msgstr "Elimină EXIF și celelalte metadate"
+
+#: src/ui/dialog.rs
+msgid "Format:"
+msgstr "Format:"
+
+#: src/ui/dialog.rs
+msgid "Removing metadata also removes embedded ICC color profiles."
+msgstr "Eliminarea metadatelor șterge și profilurile de culoare ICC încorporate."
+
+#: src/ui/dialog.rs
+msgid "Conversion"
+msgstr "Conversie"
+
+#: src/ui/dialog.rs
+msgid "Height is calculated automatically for each image so its aspect ratio is preserved."
+msgstr "Înălțimea este calculată automat pentru fiecare imagine, astfel încât raportul de aspect să fie păstrat."
+
+#: src/ui/dialog.rs
+msgid "Width is calculated automatically for each image so its aspect ratio is preserved."
+msgstr "Lățimea este calculată automat pentru fiecare imagine, astfel încât raportul de aspect să fie păstrat."
+
+#: src/ui/dialog.rs
+msgid "Each image is fitted inside this box while preserving its aspect ratio."
+msgstr "Fiecare imagine este încadrată în aceste dimensiuni, păstrând raportul de aspect."
+
+#: src/ui/dialog.rs
+msgid "Choose Output Folder"
+msgstr "Alege folderul de ieșire"
+
+#: src/ui/dialog.rs
+msgid "ImageMagick not found"
+msgstr "ImageMagick nu a fost găsit"
+
+#: src/ui/dialog.rs
+msgid ""
+"The 'magick' executable was not found in PATH.\n"
+"\n"
+"Install ImageMagick 7 and try again."
+msgstr ""
+"Executabilul „magick” nu a fost găsit în PATH.\n"
+"\n"
+"Instalează ImageMagick 7 și încearcă din nou."
+
+#: src/ui/dialog.rs
+msgid "Missing suffix"
+msgstr "Lipsește sufixul"
+
+#: src/ui/dialog.rs
+msgid "Choose a filename suffix or enable the no-suffix/overwrite option."
+msgstr "Alege un sufix pentru numele fișierului sau activează opțiunea fără sufix/suprascriere."
+
+#: src/ui/dialog.rs
+msgid "Invalid suffix"
+msgstr "Sufix nevalid"
+
+#: src/ui/dialog.rs
+msgid "The filename suffix cannot contain '/'."
+msgstr "Sufixul numelui de fișier nu poate conține „/”."
+
+#: src/ui/dialog.rs
+msgid "Invalid resize size"
+msgstr "Dimensiune de redimensionare nevalidă"
+
+#: src/ui/dialog.rs
+msgid "Width and height used by the selected resize mode must be greater than zero."
+msgstr "Lățimea și înălțimea folosite de modul de redimensionare selectat trebuie să fie mai mari decât zero."
+
+#: src/ui/dialog.rs
+msgid "Output folder required"
+msgstr "Este necesar un folder de ieșire"
+
+#: src/ui/dialog.rs
+msgid "Choose an output folder or enable 'Same folder as source'."
+msgstr "Alege un folder de ieșire sau activează „Același folder ca sursa”."
+
+#: src/ui/dialog.rs
+msgid "Invalid output folder"
+msgstr "Folder de ieșire nevalid"
+
+#: src/ui/dialog.rs
+msgid "The selected output folder does not exist."
+msgstr "Folderul de ieșire selectat nu există."
+
+#: src/ui/dialog.rs
+msgid "Output folder is not writable"
+msgstr "Folderul de ieșire nu permite scrierea"
+
+#: src/ui/dialog.rs
+msgid "You do not have permission to write to the selected output folder."
+msgstr "Nu ai permisiunea de a scrie în folderul de ieșire selectat."
+
+#: src/ui/dialog.rs
+msgid "Output format unavailable"
+msgstr "Formatul de ieșire nu este disponibil"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"ImageMagick cannot write the following output format(s) on this system:\n"
+"\n"
+"%1\n"
+"\n"
+"Install the required encoder/delegate or choose a different output format."
+msgstr ""
+"ImageMagick nu poate scrie următoarele formate de ieșire pe acest sistem:\n"
+"\n"
+"%1\n"
+"\n"
+"Instalează encoderul/delegatul necesar sau alege alt format de ieșire."
+
+#: src/ui/dialog.rs
+msgid "Dangling output symbolic link"
+msgstr "Legătură simbolică de ieșire fără țintă"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"An output path is a symbolic link whose target does not exist:\n"
+"\n"
+"%1\n"
+"\n"
+"Choose a different filename or output folder before continuing."
+msgstr ""
+"O cale de ieșire este o legătură simbolică a cărei țintă nu există:\n"
+"\n"
+"%1\n"
+"\n"
+"Alege un alt nume de fișier sau alt folder de ieșire înainte de a continua."
+
+#: src/ui/dialog.rs
+msgid "Duplicate output names"
+msgstr "Nume de ieșire duplicate"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Two or more selected images would create the same output filename:\n"
+"\n"
+"%1\n"
+"\n"
+"Change the filename suffix or choose a different output folder."
+msgstr ""
+"Două sau mai multe imagini selectate ar crea același nume de fișier la ieșire:\n"
+"\n"
+"%1\n"
+"\n"
+"Schimbă sufixul numelui sau alege alt folder de ieșire."
+
+#: src/ui/dialog.rs
+msgid "Output conflicts with selected source"
+msgstr "Ieșirea intră în conflict cu o sursă selectată"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"An output path would replace another selected source image:\n"
+"\n"
+"%1\n"
+"\n"
+"Change the filename suffix or output folder."
+msgstr ""
+"O cale de ieșire ar înlocui o altă imagine sursă selectată:\n"
+"\n"
+"%1\n"
+"\n"
+"Schimbă sufixul numelui sau folderul de ieșire."
+
+#: src/ui/dialog.rs
+msgid "Hard-linked output files"
+msgstr "Fișiere de ieșire cu legături hard"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"%n output file has multiple hard links. Atomic replacement changes only the selected path; other hard links will keep the previous file content.\n"
+"\n"
+"Continue?"
+msgid_plural ""
+"%n output files have multiple hard links. Atomic replacement changes only the selected paths; other hard links will keep the previous file content.\n"
+"\n"
+"Continue?"
+msgstr[0] ""
+"%n fișier de ieșire are mai multe legături hard. Înlocuirea atomică modifică doar calea selectată; celelalte legături hard vor păstra conținutul anterior al fișierului.\n"
+"\n"
+"Continui?"
+msgstr[1] ""
+"%n fișiere de ieșire au mai multe legături hard. Înlocuirea atomică modifică doar căile selectate; celelalte legături hard vor păstra conținutul anterior al fișierelor.\n"
+"\n"
+"Continui?"
+msgstr[2] ""
+"%n de fișiere de ieșire au mai multe legături hard. Înlocuirea atomică modifică doar căile selectate; celelalte legături hard vor păstra conținutul anterior al fișierelor.\n"
+"\n"
+"Continui?"
+
+#: src/ui/dialog.rs
+msgid "Overwrite source images?"
+msgstr "Suprascrii imaginile sursă?"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n source image will be overwritten. This cannot be undone by this application."
+msgid_plural "%n source images will be overwritten. This cannot be undone by this application."
+msgstr[0] "%n imagine sursă va fi suprascrisă. Această acțiune nu poate fi anulată de aplicație."
+msgstr[1] "%n imagini sursă vor fi suprascrise. Această acțiune nu poate fi anulată de aplicație."
+msgstr[2] "%n de imagini sursă vor fi suprascrise. Această acțiune nu poate fi anulată de aplicație."
+
+#: src/ui/dialog.rs
+msgid "Existing output files"
+msgstr "Fișiere de ieșire existente"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n output file already exists and will be replaced."
+msgid_plural "%n output files already exist and will be replaced."
+msgstr[0] "%n fișier de ieșire există deja și va fi înlocuit."
+msgstr[1] "%n fișiere de ieșire există deja și vor fi înlocuite."
+msgstr[2] "%n de fișiere de ieșire există deja și vor fi înlocuite."
+
+#: src/ui/dialog.rs
+msgid "Resizing images..."
+msgstr "Se redimensionează imaginile..."
+
+#: src/ui/dialog.rs
+msgid "Rotating images..."
+msgstr "Se rotesc imaginile..."
+
+#: src/ui/dialog.rs
+msgid "Converting images..."
+msgstr "Se convertesc imaginile..."
+
+#: src/ui/dialog.rs
+msgid "Could not create output folder"
+msgstr "Folderul de ieșire nu a putut fi creat"
+
+#: src/ui/dialog.rs
+msgid "No images found"
+msgstr "Nu au fost găsite imagini"
+
+#: src/ui/dialog.rs
+msgid "The selected folders contain no supported images."
+msgstr "Folderele selectate nu conțin imagini acceptate."
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Found %n image."
+msgid_plural "Found %n images."
+msgstr[0] "A fost găsită %n imagine."
+msgstr[1] "Au fost găsite %n imagini."
+msgstr[2] "Au fost găsite %n de imagini."
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n file was skipped because it is the output of another image in this batch."
+msgid_plural "%n files were skipped because they are the output of other images in this batch."
+msgstr[0] "%n fișier a fost omis deoarece este rezultatul altei imagini din acest lot."
+msgstr[1] "%n fișiere au fost omise deoarece sunt rezultatul altor imagini din acest lot."
+msgstr[2] "%n de fișiere au fost omise deoarece sunt rezultatul altor imagini din acest lot."
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n folder could not be read and was skipped."
+msgid_plural "%n folders could not be read and were skipped."
+msgstr[0] "%n folder nu a putut fi citit și a fost omis."
+msgstr[1] "%n foldere nu au putut fi citite și au fost omise."
+msgstr[2] "%n de foldere nu au putut fi citite și au fost omise."
+
+#: src/ui/dialog.rs
+msgid "Process images in folder?"
+msgstr "Procesezi imaginile din folder?"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Processing was canceled.\n"
+"\n"
+"Successful: %1\n"
+"Failed: %2\n"
+"Canceled or not processed: %3"
+msgstr ""
+"Procesarea a fost anulată.\n"
+"\n"
+"Reușite: %1\n"
+"Eșuate: %2\n"
+"Anulate sau neprocesate: %3"
+
+#: src/ui/dialog.rs
+msgid "Canceled"
+msgstr "Anulat"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "Processed %n image successfully."
+msgid_plural "Processed %n images successfully."
+msgstr[0] "A fost procesată cu succes %n imagine."
+msgstr[1] "Au fost procesate cu succes %n imagini."
+msgstr[2] "Au fost procesate cu succes %n de imagini."
+
+#: src/ui/dialog.rs
+msgid "Done"
+msgstr "Gata"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid "%n warning was reported."
+msgid_plural "%n warnings were reported."
+msgstr[0] "A fost raportat %n avertisment."
+msgstr[1] "Au fost raportate %n avertismente."
+msgstr[2] "Au fost raportate %n de avertismente."
+
+#: src/ui/dialog.rs
+msgid "Completed with warnings"
+msgstr "Finalizat cu avertismente"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Successful: %1\n"
+"Failed: %2\n"
+"Warnings: %3"
+msgstr ""
+"Reușite: %1\n"
+"Eșuate: %2\n"
+"Avertismente: %3"
+
+#: src/ui/dialog.rs
+msgid "Completed with errors"
+msgstr "Finalizat cu erori"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Errors:\n"
+"%1"
+msgstr ""
+"Erori:\n"
+"%1"
+
+#: src/ui/dialog.rs
+#, qt-format
+msgid ""
+"Warnings:\n"
+"%1"
+msgstr ""
+"Avertismente:\n"
+"%1"
+
+#: src/ui/dialog.rs
+msgid ""
+"\n"
+"\n"
+"[additional details omitted]"
+msgstr ""
+"\n"
+"\n"
+"[detaliile suplimentare au fost omise]"
+
+#: src/ui/message.rs
+msgid "Details"
+msgstr "Detalii"
+
+#: src/ui/message.rs
+msgid "OK"
+msgstr "OK"
+
+#: src/ui/mod.rs src/ui/progress.rs
+msgid "Thunar Image Converter"
+msgstr "Thunar Image Converter"
+
+#: src/ui/progress.rs
+#, qt-format
+msgid ""
+"%1\n"
+"Completed %2 of %3\n"
+"Running jobs: %4"
+msgstr ""
+"%1\n"
+"Finalizate %2 din %3\n"
+"Joburi active: %4"
+
+#: src/ui/progress.rs
+msgid "Canceling running jobs..."
+msgstr "Se anulează joburile active..."

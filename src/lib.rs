@@ -9,6 +9,7 @@ pub mod jpeg;
 pub mod magick;
 pub mod plan;
 pub mod runner;
+pub mod scan;
 pub mod settings;
 pub mod uca;
 pub mod ui;

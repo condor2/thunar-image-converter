@@ -2,6 +2,7 @@
 //! The options dialog shown for each Thunar Custom Action.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
@@ -13,12 +14,15 @@ use crate::i18n::{fill, tr, trn};
 use crate::magick;
 use crate::plan::{self, Mode, Options, OutputFormat, ResizeMode};
 use crate::runner::Summary;
+use crate::scan;
 use crate::settings::Settings;
 
 use super::{message, progress};
 
 const MAX_DIMENSION: f64 = 100_000.0;
 const DETAILS_LIMIT: usize = 6000;
+/// Names listed in a warning before the rest is summarized.
+const LIST_LIMIT: usize = 15;
 
 struct ResizeWidgets {
     mode: gtk::DropDown,
@@ -45,7 +49,11 @@ struct FolderWidgets {
 pub struct Dialog {
     window: gtk::ApplicationWindow,
     mode: Mode,
+    /// Individually selected images.
     files: Vec<PathBuf>,
+    /// Selected folders whose images are collected when processing starts.
+    folders: Vec<PathBuf>,
+    include_subfolders: Option<gtk::CheckButton>,
     exit_code: Rc<Cell<i32>>,
     resize: Option<ResizeWidgets>,
     convert: Option<ConvertWidgets>,
@@ -103,6 +111,22 @@ impl Rows<'_> {
         self.grid.attach(widget, 0, self.row, 2, 1);
         self.row += 1;
     }
+}
+
+/// Default number of parallel jobs: one per logical CPU. Every ImageMagick
+/// child is limited to a single thread when more than one job runs, so this
+/// keeps all cores busy without oversubscribing them.
+fn default_parallel_jobs() -> i64 {
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).max(1) as i64
+}
+
+/// At most [`LIST_LIMIT`] lines, then "... and N more".
+fn list_preview(items: &[String]) -> String {
+    let mut lines: Vec<String> = items.iter().take(LIST_LIMIT).cloned().collect();
+    if items.len() > LIST_LIMIT {
+        lines.push(trn("... and %n more", "... and %n more", (items.len() - LIST_LIMIT) as u64));
+    }
+    lines.join("\n")
 }
 
 fn hint_label(text: &str) -> gtk::Label {
@@ -167,7 +191,13 @@ fn dropdown(labels: &[&str]) -> gtk::DropDown {
 }
 
 impl Dialog {
-    pub fn build(app: &gtk::Application, mode: Mode, files: Vec<PathBuf>, exit_code: Rc<Cell<i32>>) -> Rc<Dialog> {
+    pub fn build(
+        app: &gtk::Application,
+        mode: Mode,
+        files: Vec<PathBuf>,
+        folders: Vec<PathBuf>,
+        exit_code: Rc<Cell<i32>>,
+    ) -> Rc<Dialog> {
         let title = match mode {
             Mode::Resize => tr("Resize Images"),
             Mode::RotateLeft => tr("Rotate Images Left"),
@@ -190,11 +220,42 @@ impl Dialog {
             .margin_end(16)
             .build();
 
-        let summary = gtk::Label::new(Some(&trn("%n image selected", "%n images selected", files.len() as u64)));
+        let mut selection = Vec::new();
+        if !folders.is_empty() {
+            selection.push(match folders.as_slice() {
+                [folder] => fill(tr("Folder: %1"), &[&fsutil::file_name_lossy(folder)]),
+                _ => trn("%n folder selected", "%n folders selected", folders.len() as u64),
+            });
+        }
+        if !files.is_empty() || folders.is_empty() {
+            selection.push(trn("%n image selected", "%n images selected", files.len() as u64));
+        }
+        let summary = gtk::Label::new(Some(&selection.join("\n")));
         summary.set_xalign(0.0);
         summary.set_selectable(true);
         summary.set_can_focus(false);
         content.append(&summary);
+
+        let include_subfolders = (!folders.is_empty()).then(|| {
+            let column = gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .spacing(8)
+                .margin_top(10)
+                .margin_bottom(12)
+                .margin_start(12)
+                .margin_end(12)
+                .build();
+            let check = gtk::CheckButton::with_label(tr("Include subfolders"));
+            check.set_active(true);
+            column.append(&check);
+            if mode.has_output_folder() {
+                column.append(&hint_label(tr(
+                    "With a separate output folder, the subfolder structure is recreated there.",
+                )));
+            }
+            content.append(&group(tr("Source"), &column));
+            check
+        });
 
         let resize = (mode == Mode::Resize).then(|| Self::build_resize(&content));
         if mode.is_rotation() {
@@ -249,12 +310,14 @@ impl Dialog {
         // Processing
         let processing_grid = form();
         let mut rows = Rows { grid: &processing_grid, row: 0 };
-        let logical = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).max(1);
-        let maximum_jobs = logical.min(files.len().max(1)).max(1);
+        // The image count of selected folders is only known once they are
+        // scanned, so they allow every core.
+        let selected_images = if folders.is_empty() { files.len().max(1) } else { usize::MAX };
+        let maximum_jobs = (default_parallel_jobs() as usize).min(selected_images).max(1);
         let parallel_jobs = gtk::SpinButton::with_range(1.0, maximum_jobs as f64, 1.0);
         parallel_jobs.set_digits(0);
         parallel_jobs.set_numeric(true);
-        parallel_jobs.set_value(maximum_jobs.min(4) as f64);
+        parallel_jobs.set_value(maximum_jobs as f64);
         parallel_jobs.set_tooltip_text(Some(tr("Number of image-processing jobs allowed to run at the same time.")));
         parallel_jobs.set_halign(gtk::Align::Start);
         let jobs_label = form_label(tr("Parallel jobs:"));
@@ -279,6 +342,8 @@ impl Dialog {
             window,
             mode,
             files,
+            folders,
+            include_subfolders,
             exit_code,
             resize,
             convert,
@@ -572,8 +637,11 @@ impl Dialog {
     fn load_settings(&self) {
         let settings = Settings::load();
         let maximum_jobs = self.maximum_jobs();
-        let saved_jobs = settings.int("processing/parallelJobs", maximum_jobs.min(4));
+        let saved_jobs = settings.int("processing/parallelJobs", default_parallel_jobs());
         self.parallel_jobs.set_value(saved_jobs.clamp(1, maximum_jobs.max(1)) as f64);
+        if let Some(check) = &self.include_subfolders {
+            check.set_active(settings.bool("processing/includeSubfolders", true));
+        }
 
         let set_no_suffix = |key: &str| {
             let no_suffix = settings.bool(key, false);
@@ -644,13 +712,17 @@ impl Dialog {
         let mut settings = Settings::load();
 
         let key = "processing/parallelJobs";
-        let saved_preference = settings.int(key, 4).max(1);
+        let saved_preference = settings.int(key, default_parallel_jobs()).max(1);
         let displayed_from_saved = saved_preference.clamp(1, self.maximum_jobs().max(1));
         let current = i64::from(self.parallel_jobs.value_as_int());
         // A small selection temporarily lowers the maximum; that clamp is
         // not the user's new preference. Explicit changes are stored.
         if current != displayed_from_saved {
             settings.set_int(key, current);
+        }
+
+        if let Some(check) = &self.include_subfolders {
+            settings.set_bool("processing/includeSubfolders", check.is_active());
         }
 
         let prefix = self.settings_prefix();
@@ -695,8 +767,12 @@ impl Dialog {
         let Some(folder) = &self.folder else {
             return;
         };
-        let start =
-            folder.path.borrow().clone().or_else(|| self.files.first().and_then(|f| f.parent().map(Path::to_path_buf)));
+        let start = folder
+            .path
+            .borrow()
+            .clone()
+            .or_else(|| self.folders.first().and_then(|f| f.parent().map(Path::to_path_buf)))
+            .or_else(|| self.files.first().and_then(|f| f.parent().map(Path::to_path_buf)));
 
         let chooser = gtk::FileDialog::builder().title(tr("Choose Output Folder")).modal(true).build();
         if let Some(start) = start {
@@ -743,28 +819,8 @@ impl Dialog {
             return false;
         };
 
-        let options = self.options();
-
-        let formats = plan::required_writable_formats(&options, &self.files);
-        self.set_waiting(true);
-        let unavailable: Vec<String> =
-            gio::spawn_blocking(move || formats.into_iter().filter(|f| !magick::can_write_format(f)).collect())
-                .await
-                .unwrap_or_default();
-        self.set_waiting(false);
-        if !unavailable.is_empty() {
-            message::warning(
-                parent,
-                tr("Output format unavailable"),
-                &fill(
-                    tr("ImageMagick cannot write the following output format(s) on this system:\n\n%1\n\nInstall the required encoder/delegate or choose a different output format."),
-                    &[&unavailable.join(", ")],
-                ),
-                None,
-            )
-            .await;
-            return false;
-        }
+        let mut options = self.options();
+        options.source_roots = self.folders.clone();
 
         if !options.no_suffix {
             if options.suffix.trim().is_empty() {
@@ -799,7 +855,8 @@ impl Dialog {
             }
         }
 
-        if options.mode.has_output_folder() && !options.same_output_folder {
+        let custom_output = options.mode.has_output_folder() && !options.same_output_folder;
+        if custom_output {
             let Some(directory) = options.output_directory.as_deref() else {
                 message::warning(
                     parent,
@@ -832,7 +889,40 @@ impl Dialog {
             }
         }
 
-        let analysis = plan::analyze_outputs(&options, &self.files);
+        let Some(files) = self.collect_files(&options).await else {
+            return false;
+        };
+
+        let formats = plan::required_writable_formats(&options, &files);
+        self.set_waiting(true);
+        let unavailable: Vec<String> =
+            gio::spawn_blocking(move || magick::unwritable_formats(&formats)).await.unwrap_or_default();
+        self.set_waiting(false);
+        if !unavailable.is_empty() {
+            message::warning(
+                parent,
+                tr("Output format unavailable"),
+                &fill(
+                    tr("ImageMagick cannot write the following output format(s) on this system:\n\n%1\n\nInstall the required encoder/delegate or choose a different output format."),
+                    &[&unavailable.join(", ")],
+                ),
+                None,
+            )
+            .await;
+            return false;
+        }
+
+        // Thousands of files mean tens of thousands of file-system calls:
+        // keep them off the main loop so the window stays responsive.
+        self.set_waiting(true);
+        let analysis = {
+            let (options, files) = (options.clone(), files.clone());
+            gio::spawn_blocking(move || plan::analyze_outputs(&options, &files)).await
+        };
+        self.set_waiting(false);
+        let Ok(analysis) = analysis else {
+            return false;
+        };
 
         if !analysis.dangling_symlinks.is_empty() {
             let list: Vec<String> =
@@ -842,7 +932,7 @@ impl Dialog {
                 tr("Dangling output symbolic link"),
                 &fill(
                     tr("An output path is a symbolic link whose target does not exist:\n\n%1\n\nChoose a different filename or output folder before continuing."),
-                    &[&list.join("\n")],
+                    &[&list_preview(&list)],
                 ),
                 None,
             )
@@ -855,7 +945,7 @@ impl Dialog {
                 tr("Duplicate output names"),
                 &fill(
                     tr("Two or more selected images would create the same output filename:\n\n%1\n\nChange the filename suffix or choose a different output folder."),
-                    &[&analysis.duplicate_names.join("\n")],
+                    &[&list_preview(&analysis.duplicate_names)],
                 ),
                 None,
             )
@@ -868,7 +958,7 @@ impl Dialog {
                 tr("Output conflicts with selected source"),
                 &fill(
                     tr("An output path would replace another selected source image:\n\n%1\n\nChange the filename suffix or output folder."),
-                    &[&analysis.conflicting_sources.join("\n")],
+                    &[&list_preview(&analysis.conflicting_sources)],
                 ),
                 None,
             )
@@ -929,31 +1019,108 @@ impl Dialog {
         };
 
         self.set_waiting(true);
-        let files = self.files.clone();
         let job_options = options.clone();
-        let jobs = gio::spawn_blocking(move || {
+        let total = files.len();
+        let jobs = gio::spawn_blocking(move || -> Result<Vec<plan::Job>, String> {
+            // Subfolders recreated below a custom output folder.
+            if custom_output && !job_options.source_roots.is_empty() {
+                let directories: HashSet<PathBuf> = files
+                    .iter()
+                    .filter_map(|input| job_options.output_path(input).parent().map(Path::to_path_buf))
+                    .collect();
+                for directory in directories {
+                    std::fs::create_dir_all(&directory).map_err(|error| {
+                        fill(tr("%1: %2"), &[&directory.to_string_lossy(), &fsutil::strerror(&error)])
+                    })?;
+                }
+            }
             let jpegtran = if job_options.mode.is_rotation() { magick::jpegtran() } else { None };
             let jobs = plan::build_jobs(&job_options, &files, &magick_program, jpegtran.as_deref());
             let directories: Vec<PathBuf> =
                 jobs.iter().filter_map(|job| job.temporary_output.parent().map(Path::to_path_buf)).collect();
-            magick::cleanup_stale_temporary_outputs(&directories);
-            jobs
+            magick::cleanup_stale_temporary_outputs(&fsutil::dedup_preserving_order(&directories));
+            Ok(jobs)
         })
         .await;
         self.set_waiting(false);
-        let Ok(jobs) = jobs else {
-            return false;
+        let jobs = match jobs {
+            Ok(Ok(jobs)) => jobs,
+            Ok(Err(error)) => {
+                message::error(Some(parent), tr("Could not create output folder"), &error).await;
+                return false;
+            }
+            Err(_) => return false,
         };
         let summary = progress::run(parent, jobs, options.parallel_jobs, operation).await;
-        self.report(&summary).await
+        self.report(&summary, total).await
     }
 
-    async fn report(&self, summary: &Summary) -> bool {
+    /// The images to process: individually selected files plus the images
+    /// found in selected folders (after a confirmation showing the count).
+    /// None when there is nothing to do or the user declined.
+    async fn collect_files(&self, options: &Options) -> Option<Vec<PathBuf>> {
+        if self.folders.is_empty() {
+            return Some(self.files.clone());
+        }
+        let parent: &gtk::Window = self.window.upcast_ref();
+        let recursive = self.include_subfolders.as_ref().is_some_and(|c| c.is_active());
+        // Earlier results inside the scanned tree must not become inputs.
+        let exclude: Vec<PathBuf> = if options.mode.has_output_folder() && !options.same_output_folder {
+            options.output_directory.iter().cloned().collect()
+        } else {
+            Vec::new()
+        };
+
+        self.set_waiting(true);
+        let (folders, selected, scan_options) = (self.folders.clone(), self.files.clone(), options.clone());
+        let scanned = gio::spawn_blocking(move || {
+            let result = scan::collect_images(&folders, recursive, &exclude);
+            let found: HashSet<PathBuf> = result.files.iter().cloned().collect();
+            let mut files = selected;
+            files.extend(result.files);
+            let files = fsutil::dedup_preserving_order(&files);
+            let (files, skipped) = plan::without_previous_outputs(&scan_options, files, &found);
+            (files, skipped, result.unreadable.len())
+        })
+        .await;
+        self.set_waiting(false);
+        let (files, skipped, unreadable) = scanned.ok()?;
+
+        if files.is_empty() {
+            message::warning(
+                parent,
+                tr("No images found"),
+                tr("The selected folders contain no supported images."),
+                None,
+            )
+            .await;
+            return None;
+        }
+
+        let mut text = vec![trn("Found %n image.", "Found %n images.", files.len() as u64)];
+        if skipped > 0 {
+            text.push(trn(
+                "%n file was skipped because it is the output of another image in this batch.",
+                "%n files were skipped because they are the output of other images in this batch.",
+                skipped as u64,
+            ));
+        }
+        if unreadable > 0 {
+            text.push(trn(
+                "%n folder could not be read and was skipped.",
+                "%n folders could not be read and were skipped.",
+                unreadable as u64,
+            ));
+        }
+        message::ask(parent, tr("Process images in folder?"), &text.join("\n\n"), tr("Process")).await.then_some(files)
+    }
+
+    async fn report(&self, summary: &Summary, total: usize) -> bool {
         let parent: &gtk::Window = self.window.upcast_ref();
         let details = combined_details(summary);
 
         if summary.canceled {
-            let not_processed = self.files.len().saturating_sub(summary.succeeded + summary.failed);
+            let not_processed = total.saturating_sub(summary.succeeded + summary.failed);
             let text = fill(
                 tr("Processing was canceled.\n\nSuccessful: %1\nFailed: %2\nCanceled or not processed: %3"),
                 &[&summary.succeeded, &summary.failed, &not_processed],

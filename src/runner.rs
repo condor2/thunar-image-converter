@@ -7,7 +7,7 @@
 //! processes (SIGTERM, then SIGKILL from the caller) and never commits a
 //! partially written file.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read};
@@ -162,9 +162,7 @@ impl Batch {
     /// Removes every staging file (and ImageMagick sequence side file) of
     /// this batch. Committed outputs were already renamed away.
     pub fn cleanup_all_temporary_outputs(&self) {
-        for job in &self.shared.jobs {
-            cleanup_temporary_output(&job.temporary_output);
-        }
+        cleanup_temporary_outputs(self.shared.jobs.iter().map(|job| job.temporary_output.as_path()));
     }
 
     /// Runs a batch synchronously (used by tests and non-GUI callers).
@@ -249,9 +247,17 @@ impl Shared {
     }
 
     fn run_command_job(&self, job: &Job, fallback: bool) -> Outcome {
+        let hinted: Vec<OsString>;
         let (program, arguments) = match (&job.fallback, fallback) {
             (Some(spec), true) => (spec.program.as_path(), spec.arguments.as_slice()),
-            _ => (job.program.as_path(), job.arguments.as_slice()),
+            _ => match job.jpeg_resize.and_then(|resize| resize.decode_arguments(&job.input)) {
+                Some(hint) => {
+                    // Decode options must precede the input file.
+                    hinted = hint.into_iter().chain(job.arguments.iter().cloned()).collect();
+                    (job.program.as_path(), hinted.as_slice())
+                }
+                None => (job.program.as_path(), job.arguments.as_slice()),
+            },
         };
 
         match self.run_process(program, arguments) {
@@ -427,36 +433,55 @@ pub fn commit_temporary_output(job: &Job) -> Result<Vec<String>, String> {
 /// ImageMagick may emit for multi-frame input. The staging name contains a
 /// UUID, so matching siblings never belong to the user.
 pub fn cleanup_temporary_output(path: &Path) {
-    let _ = fs::remove_file(path);
+    cleanup_temporary_outputs(std::iter::once(path));
+}
 
-    let (Some(name), Some(directory)) = (path.file_name(), path.parent()) else {
-        return;
-    };
-    let bytes = name.as_bytes();
-    let (stem, extension) = match bytes.iter().rposition(|&b| b == b'.') {
-        Some(dot) if dot > 0 => (&bytes[..dot], &bytes[dot..]),
-        _ => (bytes, &[][..]),
-    };
+/// Splits a file name into `(stem, extension-with-dot)`; a leading dot does
+/// not start an extension.
+fn split_stem(name: &[u8]) -> (&[u8], &[u8]) {
+    match name.iter().rposition(|&b| b == b'.') {
+        Some(dot) if dot > 0 => (&name[..dot], &name[dot..]),
+        _ => (name, &[][..]),
+    }
+}
 
-    let Ok(entries) = fs::read_dir(directory) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let entry_name = entry.file_name();
-        let candidate = entry_name.as_bytes();
-        if candidate.len() < stem.len() + 2 + extension.len()
-            || !candidate.starts_with(stem)
-            || candidate[stem.len()] != b'-'
-            || !candidate.ends_with(extension)
-        {
+/// `(stem, extension-with-dot)` of a staging file name.
+type StagedName = (Vec<u8>, Vec<u8>);
+
+/// Batch form of [`cleanup_temporary_output`]: every destination directory
+/// is listed once, however many staging files it holds.
+pub fn cleanup_temporary_outputs<'a>(paths: impl IntoIterator<Item = &'a Path>) {
+    let mut by_directory: HashMap<&Path, HashSet<StagedName>> = HashMap::new();
+    for path in paths {
+        let _ = fs::remove_file(path);
+        let (Some(name), Some(directory)) = (path.file_name(), path.parent()) else {
             continue;
-        }
-        let digits = &candidate[stem.len() + 1..candidate.len() - extension.len()];
-        if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+        };
+        let (stem, extension) = split_stem(name.as_bytes());
+        by_directory.entry(directory).or_default().insert((stem.to_vec(), extension.to_vec()));
+    }
+
+    for (directory, staged) in by_directory {
+        let Ok(entries) = fs::read_dir(directory) else {
             continue;
-        }
-        if entry.path().symlink_metadata().map(|m| m.file_type().is_file()).unwrap_or(false) {
-            let _ = fs::remove_file(entry.path());
+        };
+        for entry in entries.flatten() {
+            let entry_name = entry.file_name();
+            let (base, extension) = split_stem(entry_name.as_bytes());
+            // Also try the whole name as base, for staging files without an
+            // extension whose siblings carry none either.
+            let matches = [(base, extension), (entry_name.as_bytes(), &[][..])].into_iter().any(|(base, extension)| {
+                let Some(dash) = base.iter().rposition(|&b| b == b'-') else {
+                    return false;
+                };
+                let digits = &base[dash + 1..];
+                !digits.is_empty()
+                    && digits.iter().all(u8::is_ascii_digit)
+                    && staged.contains(&(base[..dash].to_vec(), extension.to_vec()))
+            });
+            if matches && entry.path().symlink_metadata().map(|m| m.file_type().is_file()).unwrap_or(false) {
+                let _ = fs::remove_file(entry.path());
+            }
         }
     }
 }
@@ -480,6 +505,7 @@ mod tests {
             fallback: None,
             success_warning: None,
             metadata_rotation: None,
+            jpeg_resize: None,
             temporary_output: dir.join(".thunar-image-converter-1-x.png"),
             final_output: dir.join("out.png"),
         }
@@ -503,6 +529,38 @@ mod tests {
             fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         left.sort();
         assert_eq!(left, [".thunar-image-converter-1-abc-x.avif", "user.avif"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn batch_cleanup_lists_each_directory_once_and_matches_exactly() {
+        let dir = scratch("batch-cleanup");
+        for name in [
+            ".thunar-image-converter-1-a.png",
+            ".thunar-image-converter-1-a-0.png",
+            ".thunar-image-converter-1-a-1.webp",
+            ".thunar-image-converter-1-b",
+            ".thunar-image-converter-1-b-3",
+            ".thunar-image-converter-1-b-3.png",
+            ".thunar-image-converter-1-c-0.png",
+            "photo-1.png",
+        ] {
+            fs::write(dir.join(name), b"x").unwrap();
+        }
+        let staged = [dir.join(".thunar-image-converter-1-a.png"), dir.join(".thunar-image-converter-1-b")];
+        cleanup_temporary_outputs(staged.iter().map(PathBuf::as_path));
+        let mut left: Vec<String> =
+            fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                ".thunar-image-converter-1-a-1.webp",
+                ".thunar-image-converter-1-b-3.png",
+                ".thunar-image-converter-1-c-0.png",
+                "photo-1.png"
+            ]
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
