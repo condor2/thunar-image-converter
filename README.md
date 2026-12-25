@@ -21,7 +21,7 @@ Version 0.5.0 is a complete rewrite of the former C++/Qt 6 application. Image pr
 - Cancel stops new work, keeps the progress window modal while running jobs terminate (SIGTERM, then SIGKILL after 1.5 s, sent to each job's whole process group), and never commits a partially written file.
 - Existing symlink targets are resolved for the atomic commit; dangling output symlinks are refused.
 - Best-effort preservation of permissions and Linux user/ACL extended attributes when replacing an existing file.
-- Romanian and English interface and context-menu strings, embedded in the binary.
+- Romanian, French and English interface and context-menu strings, embedded in the binary.
 - Stale temporary files created by the application are cleaned conservatively.
 
 ## Thunar integration
@@ -65,6 +65,15 @@ Instrumente imagini
   Rotește la dreapta 90°
   Convertește imaginile...
 ```
+On a French desktop:
+
+```text
+Outils images
+  Redimensionner les images…
+  Pivoter à gauche de 90°
+  Pivoter à droite de 90°
+  Convertir les images…
+```
 
 The Custom Action labels are written into `uca.xml` at install time, in the language selected by `LC_ALL`, then `LC_MESSAGES`, then `LANG`. After changing the desktop language, run `thunar-image-converter --uca install` again to regenerate the labels.
 
@@ -82,6 +91,49 @@ Building requires Rust 1.92 or newer and GTK 4.10 or newer (development files ar
 ImageMagick 7 must provide the `magick` executable. WebP and AVIF/HEIF support depends on the delegates enabled in the installed ImageMagick package. Before a batch starts, the application refuses output formats that ImageMagick reports as non-writable; this also prevents in-place HEIC/HEIF resize or rotation when an encoder is unavailable.
 
 GTK 4 follows the GTK theme configured for Xfce when that theme provides GTK 4 styles; otherwise the default Adwaita look is used. Image processing does not depend on the theme.
+
+## Requirements on Debian and Ubuntu
+
+Install the build tools, GTK 4 development files, rust, Thunar and `jpegtran`:
+
+```sh
+sudo apt install build-essential pkg-config libgtk-4-dev \
+  libjpeg-turbo-progs thunar rustup
+```
+
+- `build-essential` and `pkg-config` provide the C compiler and the GTK discovery used by `install.sh`.
+- `libgtk-4-dev` provides GTK 4 and its development dependencies (GTK 4.10 or newer is required; Ubuntu 24.04 ships 4.14).
+- `libjpeg-turbo-progs` provides `jpegtran`, used for lossless JPEG transforms. It is optional: without it, normal-orientation JPEGs are re-encoded by ImageMagick.
+- `thunar` is required for the context-menu actions.
+
+Optional WebP and HEIF/AVIF support: `sudo apt install webp libwebp7 libheif1`. The formats actually available depend on the delegates enabled in your ImageMagick build.
+
+### Rust 1.92 or newer
+
+Building requires Rust 1.92 or newer. The distribution `rustc`/`cargo` packages are usually too old (Ubuntu 24.04 ships Rust 1.75), so do not install them with `apt`. Install rustup instead and download the stable toolchain:
+
+```sh
+rustup default stable
+rustc --version    # must report 1.92 or newer
+```
+
+Without the `rustup default stable` step, rustup stops with the error "rustup could not choose a version of rustc to run".
+
+If your distribution does not package rustup, use the official installer from https://rustup.rs instead.
+
+### ImageMagick 7 (`magick`)
+
+The application requires the `magick` executable from ImageMagick 7.
+
+- **Ubuntu 24.04 LTS:** the `imagemagick` package is version 6.9, which only provides `convert` and does not work. Install ImageMagick 7 separately, for example by downloading the official AppImage from https://imagemagick.org, renaming it to `magick` and placing it in your `PATH` (for example `/usr/local/bin/magick`; the AppImage needs `libfuse2t64`), or by building ImageMagick 7 from source.
+
+- **Debian 13 and newer, Ubuntu 25.04 and newer:** recent releases ship ImageMagick 7, so `sudo apt install imagemagick` provides `magick`.
+
+In every case, verify before running `./install.sh`:
+
+```sh
+magick -version    # must report ImageMagick 7.x
+```
 
 ## Install
 
